@@ -6,20 +6,14 @@
   padding-bottom: clamp(50px, 7vw, 140px);
   background: linear-gradient(#060606, black 68%, var(--ink));
 }
-/* Only the photographic band between the mockup header and caption is visible.
-   Both controls and caption are HTML, independent of the art direction. */
-.scene {
+.hero-image {
   width: min(100%, 2200px);
   aspect-ratio: 1672 / 672;
   overflow: hidden;
   display: block;
-  mask-image: linear-gradient(transparent, black 3%, black 87%, transparent 93%),
-    linear-gradient(transparent 84%, black 91%, transparent);
-  mask-size: 100% 100%, 100% 100%;
-  mask-repeat: no-repeat;
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 71% 100%, 66% 93%, 34% 93%, 29% 100%, 0 100%);
+  mask-image: linear-gradient(transparent, black 3%, black 90%, transparent);
 }
-.scene img { display: block; width: 100%; transform: translateY(-7%); }
+.hero-image img { display: block; width: 100%; transform: translateY(-7%); }
 .hero h1 {
   font-size: clamp(18px, 1.44vw, 30px);
   font-weight: 400;
@@ -28,22 +22,22 @@
   margin: max(-2.8vw, -62px) 12px 0;
   z-index: 1;
 }
-.actions { display: flex; gap: 16px; margin-top: clamp(20px, 1.8vw, 36px); }
+.hero-buttons { display: flex; gap: 16px; margin-top: clamp(20px, 1.8vw, 36px); }
 @media (min-width: 600px) and (max-aspect-ratio: 6/5) {
   .hero { justify-content: center; }
-  .scene { width: 100%; aspect-ratio: 1.73; }
-  .scene img { width: 144%; margin-left: -22%; }
+  .hero-image { width: 100%; aspect-ratio: 1.73; }
+  .hero-image img { width: 144%; margin-left: -22%; }
 }
 @media (max-width: 599px) {
   .hero { justify-content: center; padding-bottom: clamp(48px, 15svh, 150px); }
-  .scene { aspect-ratio: 852 / 1010; clip-path: none; mask-image: linear-gradient(transparent, black 3%, black 90%, transparent); }
-  .scene img { transform: translateY(-6%); }
+  .hero-image { aspect-ratio: 852 / 1010; }
+  .hero-image img { transform: translateY(-6%); }
   .hero h1 { font-size: clamp(13px, 4vw, 20px); margin-top: 12px; }
-  .actions { width: calc(100% - 12vw); flex-direction: column; gap: 16px; margin-top: 32px; }
+  .hero-buttons { width: calc(100% - 12vw); flex-direction: column; gap: 16px; margin-top: 32px; }
 }
 @media (max-width: 599px) and (max-aspect-ratio: 1/1) and (max-height: 740px) {
   .hero { padding-bottom: 20px; }
-  .scene { position: relative; max-height: max(94vw, 100svh - var(--bar) - 194px); }
-  .scene img { position: absolute; bottom: 0; transform: translateY(39%); }
-  .actions { margin-top: 16px; gap: 12px; }
+  .hero-image { position: relative; max-height: max(94vw, 100svh - var(--bar) - 194px); }
+  .hero-image img { position: absolute; bottom: 0; transform: translateY(39%); }
+  .hero-buttons { margin-top: 16px; gap: 12px; }
 }

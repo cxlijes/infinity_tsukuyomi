@@ -3,6 +3,13 @@ import { defineConfig } from 'vite'
 import { pages } from './src/site.ts'
 
 export default defineConfig({
+  css: {
+    modules: {
+      // Class names are shared across modules. Name related parts together, e.g. hero-image.
+      generateScopedName: '[local]',
+      localsConvention: 'camelCaseOnly',
+    },
+  },
   plugins: [
     reactRouter(),
     {

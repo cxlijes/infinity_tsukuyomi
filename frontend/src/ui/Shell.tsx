@@ -6,7 +6,7 @@ import styles from './Shell.module.css'
 
 function Brand() {
   return (
-    <Link to="/" className={styles.brand} aria-label="Infinity Tsukuyomi — главная">
+    <Link to="/" className={styles.logo} aria-label="Infinity Tsukuyomi — главная">
       <img src="/moon.svg" alt="" width="34" height="34" />
       <span>Infinity Tsukuyomi</span>
     </Link>
@@ -31,21 +31,21 @@ export function Header() {
 
   return (
     <header className={styles.header}>
-      <div className={styles.bar}>
+      <div className={styles.headerInner}>
         <Brand />
-        <nav className={styles.desktop} aria-label="Главная навигация"><MenuLinks /></nav>
+        <nav className={styles.nav} aria-label="Главная навигация"><MenuLinks /></nav>
         <Action compact to="/request">Записаться</Action>
-        <button className={styles.toggle} aria-label="Открыть меню" aria-haspopup="dialog"
+        <button className={styles.menuButton} aria-label="Открыть меню" aria-haspopup="dialog"
           onClick={() => menu.current?.showModal()}>
           <svg width="24" height="16" viewBox="0 0 24 16" aria-hidden="true">
             <path d="M0 4h24M0 12h24" stroke="currentColor" strokeWidth="2" />
           </svg>
         </button>
       </div>
-      <dialog className={styles.menu} ref={menu} aria-label="Меню">
-        <div className={styles.bar}>
+      <dialog className={styles.mobileMenu} ref={menu} aria-label="Меню">
+        <div className={styles.headerInner}>
           <Brand />
-          <button className={styles.toggle} aria-label="Закрыть меню" onClick={() => menu.current?.close()}>
+          <button className={styles.menuButton} aria-label="Закрыть меню" onClick={() => menu.current?.close()}>
             <svg width="24" height="24" aria-hidden="true">
               <path d="M3 3l18 18M3 21L21 3" stroke="currentColor" strokeWidth="2" />
             </svg>
@@ -64,14 +64,14 @@ export function Footer() {
   return (
     <footer className={styles.footer}>
       <div className="container">
-        <div className={styles.row}>
+        <div className={styles.footerInner}>
           <div>
             <Brand />
             <p>Независимая студия детейлинга</p>
           </div>
           <nav aria-label="Разделы в подвале"><MenuLinks /></nav>
         </div>
-        <div className={styles.legal}>
+        <div className={styles.footerLinks}>
           {Object.entries(documents).map(([to, title]) => <Link key={to} to={to}>{title}</Link>)}
         </div>
       </div>

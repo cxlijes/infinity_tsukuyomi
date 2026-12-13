@@ -13,15 +13,11 @@ export default function Section() {
       <title>{title + ' — Infinity Tsukuyomi'}</title>
       <meta name="robots" content="noindex" />
       <h1>{title}</h1>
-      {entries ? (
+      {entries && (
         <nav aria-label={title}>
           {Object.entries(entries).map(([to, name]) =>
             <Link key={to} to={to}>{name}<span aria-hidden="true">↗</span></Link>)}
         </nav>
-      ) : (
-        <p>{path.startsWith('/request')
-          ? 'Прием заявок на сайте пока закрыт.'
-          : 'Раздел готовится к публикации.'}</p>
       )}
       <Action to="/" variant="outline">На главную</Action>
     </section>

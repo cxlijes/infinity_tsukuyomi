@@ -8,7 +8,12 @@ type ActionProps = Omit<ComponentProps<typeof Link>, 'className'> & {
 }
 
 export function Action({ variant = 'solid', compact, ...props }: ActionProps) {
-  return <Link className={[styles.action, styles[variant], compact && styles.compact].filter(Boolean).join(' ')} {...props} />
+  const classes = [
+    styles.button,
+    variant === 'outline' && styles.buttonOutline,
+    compact && styles.buttonSmall,
+  ]
+  return <Link className={classes.filter(Boolean).join(' ')} {...props} />
 }
 
 type FieldProps = Omit<ComponentProps<'input'>, 'id'> & { label: string; error?: string }
