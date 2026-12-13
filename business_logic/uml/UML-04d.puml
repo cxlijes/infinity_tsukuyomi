@@ -1,0 +1,38 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #425870
+skinparam TitleFontColor #18304B
+skinparam TitleFontSize 19
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F1F6FA
+skinparam classBorderColor #476680
+skinparam stateBackgroundColor #F1F6FA
+skinparam stateBorderColor #476680
+skinparam ParticipantBackgroundColor #E1EEF7
+skinparam sequenceMessageAlign center
+skinparam NoteBackgroundColor #FFF6E5
+skinparam NoteBorderColor #B08436
+skinparam nodesep 58
+skinparam ranksep 66
+title UML-04d   /   Версия сметы
+state "Предложена" as P
+state "Принята" as A
+state "Отклонена" as D
+state "Снята" as C
+state "Истекла" as E
+state "Заменена" as Z
+[*] --> P : выпуск\n[условия полны]\n/ передать
+P --> A : согласие\n[актуальна]\n/ закрепить версию
+P --> D : отказ\n[актуальна]\n/ сохранить базу
+P --> C : отзыв\n[до решения]\n/ остановить предложение
+P --> E : срок\n[достигнут]\n/ исключить принятие
+A --> Z : принятие новой\n[та же заявка]\n/ заменить
+A --> C : прекращение\n[урегулировано]\n/ закрыть обязательства
+D --> [*]
+C --> [*]
+E --> [*]
+Z --> [*]
+@enduml

@@ -1,0 +1,47 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #425870
+skinparam TitleFontColor #18304B
+skinparam TitleFontSize 19
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F1F6FA
+skinparam classBorderColor #476680
+skinparam stateBackgroundColor #F1F6FA
+skinparam stateBorderColor #476680
+skinparam ParticipantBackgroundColor #E1EEF7
+skinparam sequenceMessageAlign center
+skinparam NoteBackgroundColor #FFF6E5
+skinparam NoteBorderColor #B08436
+title UML-09   /   Логические границы
+left to right direction
+package "Один сайт" {
+ [Публичные страницы] as W
+ [Закрытая CRM] as M
+}
+[Telegram-бот] as B
+package "Общие операции студии" {
+ [Доступ и обращения] as A
+ [Календарь и условия] as S
+ [Очередь уведомлений] as N
+ [Отчёты] as R
+}
+database "Единый источник данных\nи журнал изменений" as D
+W ..> A : подача
+B ..> A : подача и запись
+M ..> A : обработка
+M ..> R : показатели
+A ..> S : проверенные команды
+A ..> D : заявки и события
+S ..> D : планы и версии
+N ..> D : события и статусы
+N ..> B : разрешённый чат
+R ..> D : срез
+note bottom of M
+ Звонит сотрудник.
+ При сбое доставки
+ здесь видна задача.
+end note
+@enduml

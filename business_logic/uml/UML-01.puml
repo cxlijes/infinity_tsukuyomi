@@ -1,0 +1,50 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #425870
+skinparam TitleFontColor #18304B
+skinparam TitleFontSize 19
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F1F6FA
+skinparam classBorderColor #476680
+skinparam stateBackgroundColor #F1F6FA
+skinparam stateBorderColor #476680
+skinparam ParticipantBackgroundColor #E1EEF7
+skinparam sequenceMessageAlign center
+skinparam NoteBackgroundColor #FFF6E5
+skinparam NoteBorderColor #B08436
+title UML-01   /   Кто и зачем обращается в студию
+left to right direction
+actor Клиент as C
+actor Менеджер as M
+actor Мастер as W
+actor Руководитель as R
+rectangle "Infinity Tsukuyomi  ·  сайт, бот и закрытая CRM" {
+usecase "Выбрать услугу\nили пример" as View
+usecase "Подать заявку\nна сайте" as Web
+usecase "Подать заявку\nв Telegram" as Bot
+usecase "Принять заявку\nв общую очередь" as Add
+usecase "Продолжить разговор\nили отозвать заявку" as Talk
+usecase "Назначить, перенести\nили отменить визит" as Visit
+usecase "Согласовать условия" as Price
+usecase "Взять заявку\nи ответить" as Reply
+usecase "Осмотреть машину\nи отметить результат" as Do
+usecase "Проверить загрузку\nи изменить график" as Plan
+}
+C -- View
+C -- Web
+C -- Bot
+Web ..> Add : <<include>>
+Bot ..> Add : <<include>>
+C -- Talk
+C -- Visit
+C -- Price
+Talk -- M
+Visit -- M
+Price -- M
+Reply -- M
+Do -- W
+Plan -- R
+@enduml

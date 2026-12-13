@@ -1,0 +1,32 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #425870
+skinparam TitleFontColor #18304B
+skinparam TitleFontSize 19
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F1F6FA
+skinparam classBorderColor #476680
+skinparam stateBackgroundColor #F1F6FA
+skinparam stateBorderColor #476680
+skinparam ParticipantBackgroundColor #E1EEF7
+skinparam sequenceMessageAlign center
+skinparam NoteBackgroundColor #FFF6E5
+skinparam NoteBorderColor #B08436
+skinparam nodesep 58
+skinparam ranksep 66
+title UML-04c   /   Удержание
+state "Активно" as A
+state "Истекло" as E
+state "Использовано" as U
+state "Снято" as C
+[*] --> A : выбор\n[доступно]\n/ занять разницу
+A --> E : срок\n[сейчас >= до]\n/ освободить
+A --> U : согласие\n[сейчас < до и план годен]\n/ закрепить визит
+A --> C : отказ или отзыв\n[активно]\n/ освободить
+E --> [*]
+U --> [*]
+C --> [*]
+@enduml

@@ -1,0 +1,51 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #425870
+skinparam TitleFontColor #18304B
+skinparam TitleFontSize 19
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F1F6FA
+skinparam classBorderColor #476680
+skinparam stateBackgroundColor #F1F6FA
+skinparam stateBorderColor #476680
+skinparam ParticipantBackgroundColor #E1EEF7
+skinparam sequenceMessageAlign center
+skinparam NoteBackgroundColor #FFF6E5
+skinparam NoteBorderColor #B08436
+title UML-08   /   Замена времени и отмена
+actor Клиент as C
+participant "Общие операции" as O
+database "План и события" as D
+participant CRM as M
+C -> O : Запросить перенос визита v1
+O -> D : Удержать разницу до T, оставить v1
+O --> C : Новое предложение до T
+par Решение клиента
+ C -> O : Принять замену v1
+else Встречная команда
+ M -> O : Отменить v1 по проверенному основанию
+end
+critical Сериализация по визиту и ресурсам
+ alt Первой прошла замена до T
+  O -> D : v2, обмен планов, погасить напоминания v1
+  O -> D : Назначить допустимые напоминания v2
+  O --> C : Новое время
+  O --> M : Конфликт версии, сверить намерение
+ else Раньше прошла отмена
+  O -> D : Отменить визит, снять оба интервала и напоминания
+  O --> M : Отменён
+  O --> C : Перенос невозможен, визит отменён
+ else Срок истёк, отмена ещё не принята
+  O -> D : Снять разницу, сохранить v1 и её напоминания
+  O --> C : Просрочено, действует v1
+  O --> M : Сверить и отдельно обработать отмену v1
+ else Ошибка до фиксации
+  O -> D : Откат изменений, сверка обоих ключей
+  O --> C : Итог уточняется
+  O --> M : Проверить до повтора
+ end
+end
+@enduml

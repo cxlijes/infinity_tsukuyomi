@@ -1,0 +1,59 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #425870
+skinparam TitleFontColor #18304B
+skinparam TitleFontSize 19
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F1F6FA
+skinparam classBorderColor #476680
+skinparam stateBackgroundColor #F1F6FA
+skinparam stateBorderColor #476680
+skinparam ParticipantBackgroundColor #E1EEF7
+skinparam sequenceMessageAlign center
+skinparam NoteBackgroundColor #FFF6E5
+skinparam NoteBorderColor #B08436
+title UML-06   /   Прямая подача и запись в боте
+actor Клиент as C
+participant Бот as B
+participant "Общие операции" as O
+database "Данные CRM" as D
+actor Менеджер as M
+C -> B : Запустить, описать цель и подтвердить подачу
+B -> O : Отправить с ключом
+O -> D : Принять один раз с задачей
+D --> O : Номер A
+O --> B : Принято
+B --> C : Номер A, визита пока нет
+alt Без даты
+ C -> B : Запросить человека
+ B -> O : Уточнить текущую задачу
+else Нужна запись
+ B -> O : Проверить допуск и календарь
+ alt Нет мест или нужна оценка
+  O --> B : Только обращение
+  B --> C : Предложить пожелание или менеджера
+ else Доступна самозапись
+  O --> B : Варианты
+  C -> B : Выбрать окно
+  B -> O : Проверить и удержать
+  alt Удержание получено
+   O --> B : Условия и крайний момент
+   B --> C : Запросить решение
+   C -> B : Подтвердить
+   B -> O : Проверить срок, права, план и версию
+   O -> D : При успехе заменить удержание визитом
+   O --> B : Визит или отказ
+   B --> C : Точный итог, при отказе новый подбор
+  else Уже занято
+   O --> B : Конфликт
+   B --> C : Выбрать заново
+  end
+ end
+end
+M -> O : Взять заявку и сверить результат
+M -> B : Ответ по заявке
+B --> C : Ответ менеджера
+@enduml

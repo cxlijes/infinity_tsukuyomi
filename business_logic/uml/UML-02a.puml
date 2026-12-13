@@ -1,0 +1,112 @@
+@startuml
+skinparam defaultFontName Arial
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam backgroundColor #FFFFFF
+skinparam ArrowColor #425870
+skinparam TitleFontColor #18304B
+skinparam TitleFontSize 19
+skinparam classAttributeIconSize 0
+skinparam classBackgroundColor #F1F6FA
+skinparam classBorderColor #476680
+skinparam stateBackgroundColor #F1F6FA
+skinparam stateBorderColor #476680
+skinparam ParticipantBackgroundColor #E1EEF7
+skinparam sequenceMessageAlign center
+skinparam NoteBackgroundColor #FFF6E5
+skinparam NoteBorderColor #B08436
+title UML-02a   /   От обращения до работы
+hide empty members
+skinparam nodesep 90
+skinparam ranksep 82
+class "Клиент" as Client {
+  код : ID
+  имя : Текст [0..1]
+  подтвердитьСвязь()
+}
+class "Заявка" as Lead #D1E9E7 {
+  номер : ID
+  цель : Текст
+  источник : КаналПодачи
+  ответ : СпособСвязи
+  состояние : СтадияЗаявки
+  версия : Целое
+  взятьВРаботу()
+  закрыть(исход)
+}
+class "Автомобиль" as Car {
+  код : ID
+  модель : Текст
+  уточнить()
+}
+class "Визит" as Visit #D1E9E7 {
+  номер : ID
+  цель : ВидВизита
+  начало : Момент
+  конец : Момент
+  версия : Целое
+  перенести()
+  отменить()
+}
+class "Удержание" as Hold {
+  номер : ID
+  до : Момент
+  подтвердить()
+  освободить()
+}
+class "Смета" as Quote {
+  версия : Целое
+  объём : Текст
+  стоимость : Деньги
+  срок : Момент
+  принять()
+  отклонить()
+}
+class "Услуга" as Service {
+  код : ID
+  название : Текст
+  доступнаДляОценки()
+}
+class "Задача сотрудника" as Task {
+  номер : ID
+  срок : Момент [0..1]
+  передать()
+}
+enum КаналПодачи {
+  Сайт
+  Telegram
+}
+enum ВидВизита {
+  Осмотр
+  Работа
+}
+enum СтадияЗаявки {
+  Новая
+  ВРаботе
+  Закрыта
+}
+Client "1" -- "0..*" Lead : подаёт
+Lead "0..*" -- "0..1" Car : касается
+Service "0..1" -right- "0..*" Lead :     интерес     
+Lead "1" -right- "1..*" Task :    порождает    
+Lead "1" -- "0..*" Hold : запрашивает
+Lead "1" -- "0..*" Visit : приводит к
+Lead "1" -- "0..*" Quote : получает
+note bottom of Hold
+  Активно не более одного.
+  Пожелание времени
+  ничего не занимает.
+end note
+note bottom of Visit
+  Один визит на одну цель.
+  Перенос сохраняет номер.
+  План ресурсов на UML-02b.
+end note
+note bottom of Quote
+  Версия уникальна в заявке.
+  Для работы нужна одна
+  действующая принятая смета.
+end note
+КаналПодачи -[hidden]right- СтадияЗаявки
+СтадияЗаявки -[hidden]right- ВидВизита
+@enduml
