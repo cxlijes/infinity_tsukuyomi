@@ -1,0 +1,27 @@
+.action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+  min-height: 52px;
+  min-width: 190px;
+  border-radius: var(--radius);
+  font-size: 16px;
+  font-weight: 550;
+  border: 1px solid transparent;
+  white-space: nowrap;
+  transition: background-color .18s, color .18s;
+}
+.solid { background: var(--paper); color: var(--ink); }
+.solid:hover { background: #d7d7d6; }
+.action:focus-visible { outline-color: var(--paper); }
+.outline { border-color: #ababab; }
+.outline:hover { background: var(--paper); color: var(--ink); }
+.compact { min-width: 0; min-height: 40px; padding: 0 16px; font-size: 15px; }
+.field { display: grid; gap: 8px; font-size: 14px; }
+.field input { padding: 12px; font-size: 16px; border: 1px solid var(--muted); background: transparent; border-radius: var(--radius); }
+.field [aria-invalid=true] { border-color: #ff8484; }
+.field span { color: #ff8484; }
+@media (max-width: 599px) {
+  .compact { font-size: 12px; padding: 0 10px; min-height: 36px; }
+}

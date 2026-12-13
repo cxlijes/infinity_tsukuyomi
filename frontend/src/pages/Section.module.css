@@ -1,0 +1,6 @@
+.page { width: var(--content); margin-inline: auto; padding-block: clamp(44px, 8vw, 120px); min-height: 70vh; }
+.page h1 { font-size: clamp(26px, 5vw, 64px); font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
+.page p, .page nav { margin-top: 36px; color: var(--muted); }
+.page nav a { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-block: 18px; font-size: clamp(16px, 2vw, 24px); }
+.page nav a:hover { color: var(--paper); }
+.page > a { margin-top: 44px; }

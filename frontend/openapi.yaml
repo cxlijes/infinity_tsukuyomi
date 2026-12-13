@@ -1,0 +1,160 @@
+openapi: 3.1.0
+info:
+  title: Infinity Tsukuyomi — публичный API (проект)
+  version: 0.1.0
+servers:
+  - url: /api/v1
+paths:
+  /catalog:
+    get:
+      operationId: getCatalog
+      responses:
+        '200':
+          description: Каталог услуг и их доступность
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Catalog'
+        default:
+          $ref: '#/components/responses/Error'
+  /web/requests:
+    post:
+      operationId: createRequest
+      description: Сервер связывает результат с исходным сеансом и ключом попытки.
+      parameters:
+        - $ref: '#/components/parameters/Attempt'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestDraft'
+      responses:
+        '201':
+          $ref: '#/components/responses/Accepted'
+        '200':
+          $ref: '#/components/responses/Accepted'
+        '409':
+          description: Ключ попытки уже использован для других данных
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+  /web/submission:
+    get:
+      operationId: getSubmission
+      description: Повторная проверка в исходном защищенном сеансе. Номер заявки не дает доступа.
+      security:
+        - session: []
+      parameters:
+        - $ref: '#/components/parameters/Attempt'
+      responses:
+        '200':
+          $ref: '#/components/responses/Accepted'
+        '202':
+          description: Результат еще неизвестен. Повторить проверку с тем же ключом
+        '404':
+          description: Нет доступного результата в этом сеансе
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: web_session
+  parameters:
+    Attempt:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Один ключ на попытку. При потере ответа ключ и данные остаются прежними.
+      schema: { type: string, minLength: 1 }
+  responses:
+    Accepted:
+      description: Заявка принята без бронирования времени
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Receipt'
+    Error:
+      description: Только явный INTAKE_CLOSED подтверждает отказ до сохранения при 503
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code]
+            properties:
+              code: { type: string, examples: [VALIDATION_FAILED, INTAKE_CLOSED] }
+              errors:
+                type: object
+                additionalProperties:
+                  type: array
+                  items: { type: string }
+  schemas:
+    Catalog:
+      type: object
+      required: [revision, services]
+      properties:
+        revision: { type: string }
+        services:
+          type: array
+          items:
+            type: object
+            required: [id, name, available, variants]
+            properties:
+              id: { type: string, example: ppf }
+              name: { type: string }
+              available: { type: boolean }
+              variants:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, available]
+                  properties:
+                    id: { type: string, example: front }
+                    name: { type: string }
+                    available: { type: boolean }
+    RequestDraft:
+      type: object
+      additionalProperties: false
+      required: [intent, phone, consent]
+      properties:
+        intent: { type: string, enum: [consultation, estimate, visit] }
+        phone: { type: string, minLength: 1 }
+        serviceId: { type: string }
+        variantIds:
+          type: array
+          uniqueItems: true
+          items: { type: string }
+        projectId: { type: string }
+        vehicleText: { type: string }
+        name: { type: string }
+        comment: { type: string }
+        consent:
+          type: object
+          required: [revision, accepted]
+          properties:
+            revision: { type: string, minLength: 1 }
+            accepted: { type: boolean, const: true }
+    Receipt:
+      type: object
+      required: [number, acceptedAt, replyVia, summary, visit]
+      properties:
+        number: { type: string }
+        acceptedAt: { type: string, format: date-time }
+        replyVia: { type: string, const: phone }
+        summary:
+          type: object
+          properties:
+            service: { type: string }
+            variants:
+              type: array
+              items: { type: string }
+        visit: { type: 'null' }
