@@ -2,12 +2,14 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Infinity.Api;
+using Infinity.Api.Staff;
 using Infinity.Application;
 using Infinity.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.AddStaffSecurity();
 builder.Services.AddDbContext<StudioDb>(o => o.UseNpgsql(
     builder.Configuration.GetConnectionString("Studio") ??
     throw new InvalidOperationException("Set ConnectionStrings__Studio.")));
@@ -37,11 +39,27 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 });
 
 var app = builder.Build();
+if (args is ["--bootstrap-director"])
+{
+    await Bootstrap.Run(app);
+    return;
+}
+
 app.Use(async (context, next) =>
 {
     context.Response.Headers.CacheControl = "no-store";
+    if (context.Request.Path.StartsWithSegments(StaffSecurity.Prefix))
+    {
+        var size = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
+        if (size is { IsReadOnly: false }) size.MaxRequestBodySize = 16384;
+    }
     try { await next(); }
     catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { }
+    catch (BadHttpRequestException ex) when (!context.Response.HasStarted)
+    {
+        context.Response.StatusCode = ex.StatusCode;
+        await context.Response.WriteAsJsonAsync(new Failure("BAD_REQUEST"));
+    }
     catch (Exception ex) when (!context.Response.HasStarted)
     {
         app.Logger.LogError("Request failed: {Type}", ex.GetType().Name);
@@ -49,6 +67,11 @@ app.Use(async (context, next) =>
         await context.Response.WriteAsJsonAsync(new Failure("SERVICE_UNAVAILABLE"));
     }
 });
+
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapStaff();
 
 if (app.Environment.IsDevelopment())
 {

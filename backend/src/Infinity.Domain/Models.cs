@@ -22,6 +22,8 @@ public sealed class Variant
 public sealed class StudioRequest
 {
     public long Id { get; init; }
+    public string GroupCode { get; init; } = "main";
+    public Guid? AssignedManagerId { get; set; }
     public int Version { get; init; } = 1;
     public string Status { get; init; } = "new";
     public string Source { get; init; } = "web";
