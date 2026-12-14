@@ -25,16 +25,45 @@ with sync_playwright() as pw:
         page.evaluate('document.fonts.ready')
         page.wait_for_timeout(50)
         if page.evaluate('document.documentElement.scrollWidth')>width: errors.append('overflow '+page.url+' '+str(width))
+    def check_home_photos():
+        page.emulate_media(reduced_motion='no-preference')
+        for width,height in [(390,844),(768,1024),(1440,810),(1920,1080)]:
+            layout(width,height)
+            page.locator('.reflections').evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
+            gaps=page.evaluate("""async () => {
+                await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+                const rect = selector => document.querySelector(selector).getBoundingClientRect()
+                const left = rect('.reflections img:first-child')
+                const right = rect('.reflections img:last-child')
+                return [
+                    right.left - left.right,
+                    rect('.banner').top - Math.max(left.bottom, right.bottom),
+                    rect('.inspection > img').top - rect('.compare').bottom
+                ]
+            }""")
+            assert min(gaps)>=7.9, (width,gaps)
+        page.emulate_media(reduced_motion='reduce')
     try:
         paths=['/','/services','/works','/studio','/contacts','/privacy','/consent','/request','/request/receipt','/unknown']+['/services/'+k for k in ['ppf','ceramic','polishing','interior','vinyl','chrome-delete']]+['/works/'+k for k in ['g-class','s-class','gle']]
+        light_bg='rgb(255, 255, 255)'
         for path in paths:
             go(path)
             expect(page.locator('h1')).to_have_count(1)
+            for section in page.locator('main .paper').all():
+                expect(section).to_have_css('background-color',light_bg)
+            if path in ['/services','/works','/contacts','/privacy','/consent','/request/receipt']:
+                expect(page.locator('header')).to_have_css('background-color',light_bg)
             for w,h in [(320,640),(390,844),(768,1024),(1440,810)]:
                 layout(w,h)
                 if w==390 and path in ['/','/services/ppf','/works/g-class','/request','/contacts','/works']:shot((path[1:] or 'home').replace('/','-'))
                 if w==1440 and path in ['/','/works','/studio','/services/ppf','/request']:shot('wide-'+(path[1:] or 'home').replace('/','-'))
         print('19 pages checked, 4 widths',errors,flush=True)
+        go('/')
+        check_home_photos()
+        layout(390,844)
+        go('/works')
+        page.get_by_role('button',name='Открыть меню').click()
+        page.get_by_role('button',name='Закрыть меню').click()
         go('/works?service=ppf')
         expect(page.locator('.work-list a')).to_have_count(1)
         go('/services?group=Защита')
@@ -105,6 +134,7 @@ with sync_playwright() as pw:
         expect(page.locator('.work-list a')).to_have_count(1)
         layout(390,844)
         click('Фильтры (1)')
+        expect(page.locator('dialog[open]')).to_have_css('background-color',light_bg)
         page.locator('dialog[open] select').last.select_option('vinyl')
         click('Показать')
         expect(page.locator('.work-list a')).to_have_count(0)

@@ -7,7 +7,7 @@
 .request-body fieldset { border: 0; min-width: 0; display: grid; grid-template-columns: 100%; gap: 24px; padding: 0; margin: 0; }
 .request-body label { display: grid; gap: 8px; font-size: 15px; font-weight: 600; }
 .request-body :is(input:not([type=checkbox]), select, textarea) {
-  border: 1px solid #bbbcb9; background: white; width: 100%; min-width: 0;
+  border: 1px solid #bbb; background: var(--surface); width: 100%; min-width: 0;
   padding: 13px 15px; font-size: 16px; font-weight: 450; border-radius: var(--radius);
 }
 .request-body textarea { resize: vertical; }

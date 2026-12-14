@@ -1,4 +1,12 @@
 .header { position: sticky; top: 0; z-index: 2; background: #060606; }
+.header:has(+ main > :global(.paper):first-child) {
+  color-scheme: light;
+  background: var(--surface);
+  color: var(--ink);
+}
+.header:has(+ main > :global(.paper):first-child) > .header-inner .logo img { filter: invert(1); }
+.header:has(+ main > :global(.paper):first-child) > .header-inner :global(.button):not(:hover) { background: transparent; }
+.header:has(+ main > :global(.paper):first-child) > .header-inner :global(.button):focus-visible { outline-color: var(--ink); }
 .header-inner, .logo, .nav, .footer-inner, .footer-links { display: flex; align-items: center; }
 .header-inner {
   height: var(--bar);
@@ -15,9 +23,6 @@
   line-height: 1.2;
 }
 .nav {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
   gap: clamp(20px, 3.25vw, 60px);
   white-space: nowrap;
   font-size: clamp(14px, 1.06vw, 18px);
@@ -39,9 +44,6 @@
 .footer nav { display: grid; gap: 10px; }
 .footer p, .footer-links { color: var(--muted); font-size: 14px; }
 .footer p { margin-top: 20px; }
-@media (max-width: 1099px) {
-  .nav { left: 55%; }
-}
 @media (max-width: 959px) {
   .nav { display: none; }
   .menu-button { display: grid; }

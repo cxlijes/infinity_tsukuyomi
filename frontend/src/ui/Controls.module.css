@@ -14,7 +14,7 @@
   white-space: nowrap;
   transition: background-color .18s, color .18s;
 }
-.button:hover { background: #d7d7d6; }
+.button:hover { background: #d7d7d7; }
 .button:focus-visible { outline-color: var(--paper); }
 .button-outline { border-color: #ababab; background: transparent; color: inherit; }
 .button-outline:hover { background: var(--paper); color: var(--ink); }

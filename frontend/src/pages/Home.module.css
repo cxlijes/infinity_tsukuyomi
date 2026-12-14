@@ -41,20 +41,28 @@
   .hero-image img { position: absolute; bottom: 0; transform: translateY(39%); }
   .hero-buttons { margin-top: 16px; gap: 12px; }
 }
-.reflections { display: grid; grid-template-columns: 56% 44%; height: clamp(200px, 28vw, 460px); overflow: hidden; }
-.reflections img { min-height: 0; min-width: 0; }
+.reflections {
+  --gap: clamp(8px, 1.4vw, 24px);
+  display: grid;
+  grid-template-columns: 56fr 44fr;
+  grid-template-rows: clamp(200px, 28vw, 460px);
+  gap: var(--gap);
+  padding-bottom: var(--gap);
+  background: var(--surface);
+}
 .banner {
   position: relative;
   height: clamp(165px, 23.5vw, 410px);
   display: grid;
   place-items: center;
   isolation: isolate;
+  overflow: clip;
   color: var(--paper);
   background: var(--ink);
 }
 .banner img { position: absolute; inset: 0; opacity: .55; z-index: -1; }
 .banner strong { font-size: min(16vw, 270px); text-transform: uppercase; line-height: 1; letter-spacing: -.05em; font-weight: 800; }
-.banner[data-light=true] { color: var(--ink); background: white; }
+.banner[data-light=true] { color: var(--ink); background: var(--surface); }
 .banner[data-light=true] img { opacity: 1; }
 .banner[data-light=true]::after {
   content: '';
@@ -90,7 +98,6 @@
   @keyframes gleam { from { transform: translateX(-58%); opacity: 0; } 45% { opacity: 1; } to { transform: translateX(58%); opacity: 0; } }
   @supports (animation-timeline: view()) {
     .hero-image img { animation: approach linear both; animation-timeline: view(); animation-range: exit; }
-    .reflections img { animation: approach linear both; animation-timeline: view(); animation-range: entry 0% exit 100%; }
     .banner[data-light=true]::after { animation: film linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
     @keyframes approach { to { scale: 1.2; } }
     @keyframes film { from { transform: translateX(-100%); } }

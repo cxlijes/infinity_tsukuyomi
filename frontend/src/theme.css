@@ -1,11 +1,12 @@
 :root {
   color-scheme: dark;
   --ink: #080808;
-  --paper: #f3f3f1;
+  --paper: #fff;
+  --surface: #fff;
   --muted: #b9bbbe;
   --moon: #a4111b;
   --line: #383838;
-  --gutter: clamp(20px, 5vw, 108px);
+  --gutter: clamp(20px, 10vw - 36px, 108px);
   --bar: clamp(64px, 4.45vw, 80px);
   --radius: 4px;
   --content: min(1520px, 100% - 2 * var(--gutter));
@@ -27,7 +28,7 @@ main:focus { outline: none; }
 .skip:focus { top: 0; left: 10px; }
 .container { width: var(--content); margin-inline: auto; }
 .photo { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; }
-.paper { color-scheme: light; background: var(--paper); color: var(--ink); }
+.paper { color-scheme: light; background: var(--surface); color: var(--ink); }
 .paper .button { background: var(--ink); color: var(--paper); }
 .paper .button:hover { background: #333; }
 .paper .button:focus-visible { outline-color: var(--ink); }
@@ -39,22 +40,22 @@ main:focus { outline: none; }
 .tabs button {
   flex: 1;
   padding: 12px 8px;
-  border-bottom: 1px solid #c9c9c7;
+  border-bottom: 1px solid #ccc;
   font-size: clamp(16px, 1.35vw, 21px);
   font-weight: 500;
 }
 .tabs button:hover, .tabs button[aria-pressed=true] {
   font-weight: 600;
   border-color: var(--moon);
-  box-shadow: 0 1px var(--moon);
+  box-shadow: inset 0 -1px var(--moon);
 }
 @media (max-width: 700px) { .tabs { flex-direction: column; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 .faq { display: grid; grid-template-columns: 35% 1fr; gap: 30px; padding-block: clamp(48px, 6vw, 100px); }
-.faq details { border-top: 1px solid #c7c7c4; }
-.faq details:last-child { border-bottom: 1px solid #c7c7c4; }
+.faq details { border-top: 1px solid #ccc; }
+.faq details:last-child { border-bottom: 1px solid #ccc; }
 .faq summary { list-style: none; display: flex; justify-content: space-between; gap: 24px; cursor: pointer; font-size: clamp(16px, 1.45vw, 22px); font-weight: 600; padding-block: 24px; }
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary::after { content: '+'; font-size: 24px; line-height: 1; }

@@ -10,7 +10,7 @@
 .featured a:first-child h2 { font-size: clamp(22px, 2.4vw, 39px); }
 .all-works { text-align: center; padding: 58px 0; }
 .inspection { display: grid; grid-template-columns: 47% 46%; gap: 7%; align-items: center; padding-top: clamp(42px, 6vw, 94px); }
-.inspection > img { height: max(100%, 38vw); max-height: 700px; }
+.inspection > img { height: auto; aspect-ratio: 4 / 5; max-height: 700px; }
 .inspection h2 { max-width: 20ch; margin-bottom: 22px; }
 .inspection h3 { margin: 28px 0 8px; font-size: clamp(17px, 1.4vw, 22px); font-weight: 600; }
 .inspection p { color: #424242; max-width: 44ch; }
@@ -37,7 +37,7 @@
 @media (max-width: 700px) {
   .featured, .inspection { grid-template-columns: 1fr; gap: 36px; }
   .featured a:first-child div { position: relative; inset: auto; margin: 16px var(--gutter) 24px; }
-  .featured a:first-child img { height: 84vw; }
+  .featured a:first-child img { height: 84vw; object-position: 85% center; }
   .featured img { height: 62vw; }
   .inspection > img { height: 86vw; }
 }

@@ -11,7 +11,7 @@
 .work-list small { display: block; color: #57595c; margin-top: 18px; }
 .work-list h2 { font-size: clamp(17px, 1.7vw, 28px); font-weight: 600; margin: 6px 0 18px; }
 .works .filter-button { display: none; }
-.filter-panel { border: none; padding: 28px; background: var(--paper); width: min(94vw, 440px); }
+.filter-panel { border: none; padding: 28px; background: var(--surface); width: min(94vw, 440px); }
 .filter-panel::backdrop { background: #000a; }
 .filter-panel > div:first-child { display: flex; align-items: center; justify-content: space-between; font-size: 20px; }
 .filter-panel > div:first-child button { font-size: 30px; }
