@@ -23,8 +23,8 @@ export default function Home() {
       <title>Детейлинг и стайлинг Mercedes-Benz — Infinity Tsukuyomi</title>
       <section className={styles.hero}>
         <picture className={styles.heroImage}>
-          <source media="(max-width: 599px)" srcSet={mobile} />
-          <img alt="" src={desktop} fetchPriority="high" />
+          <source media="(max-width: 599px)" srcSet={mobile} width="1080" height="2340" />
+          <img alt="" src={desktop} width="1920" height="1080" fetchPriority="high" />
         </picture>
         <h1>Детейлинг и стайлинг Mercedes-Benz</h1>
         <div className={styles.heroButtons}>

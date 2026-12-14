@@ -7,7 +7,7 @@
 .contact-photo { height: clamp(260px, 25vw, 520px); }
 .map { display: grid; place-items: center; min-height: 290px; background: repeating-linear-gradient(24deg,#e6e6e3 0 52px,transparent 52px 60px); }
 .contacts figure { margin: 32px 0; }
-.contacts figure svg { height: clamp(240px, 42vw, 800px); }
+.contacts figure img { height: clamp(240px, 42vw, 800px); }
 .contacts figcaption { margin-top: 16px; color: #57595d; font-size: 14px; }
 @media (max-width: 700px) {
   .location { grid-template-columns: 1fr; gap: 36px; margin: 32px auto 48px; }

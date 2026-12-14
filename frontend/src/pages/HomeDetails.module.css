@@ -1,8 +1,8 @@
 .featured { display: grid; grid-template-columns: 56fr 44fr; gap: 48px 24px; padding-inline: var(--gutter); }
 .featured > a { display: block; min-width: 0; }
-.featured svg { height: min(27vw, 500px); }
+.featured img { height: min(27vw, 500px); }
 .featured a:first-child { grid-column: 1/-1; margin-inline: calc(-1 * var(--gutter)); position: relative; }
-.featured a:first-child svg { height: 49vw; mask-image: linear-gradient(black 66%, transparent); }
+.featured a:first-child img { height: 49vw; mask-image: linear-gradient(black 66%, transparent); }
 .featured a:first-child div { position: absolute; inset: auto var(--gutter) 8%; }
 .featured a:not(:first-child) div { margin-top: 20px; }
 .featured small { color: var(--muted); }
@@ -10,7 +10,7 @@
 .featured a:first-child h2 { font-size: clamp(22px, 2.4vw, 39px); }
 .all-works { text-align: center; padding: 58px 0; }
 .inspection { display: grid; grid-template-columns: 47% 46%; gap: 7%; align-items: center; padding-top: clamp(42px, 6vw, 94px); }
-.inspection > svg { height: max(100%, 38vw); max-height: 700px; }
+.inspection > img { height: max(100%, 38vw); max-height: 700px; }
 .inspection h2 { max-width: 20ch; margin-bottom: 22px; }
 .inspection h3 { margin: 28px 0 8px; font-size: clamp(17px, 1.4vw, 22px); font-weight: 600; }
 .inspection p { color: #424242; max-width: 44ch; }
@@ -26,18 +26,18 @@
 .compare i { position: absolute; inset-block: 0; width: 2px; background: white; }
 .compare i::after { content: '‹  ›'; white-space: pre; position: absolute; top: 50%; left: 1px; transform: translate(-50%,-50%); background: white; border-radius: 50%; line-height: 44px; text-align: center; width: 44px; font-size: 21px; font-style: normal; }
 .closing { text-align: center; background: black; padding-block: 3vw 40px; }
-.closing svg { height: clamp(120px, 15vw, 300px); }
+.closing img { height: clamp(120px, 15vw, 300px); }
 .closing p { margin: 26px 0 18px; font-size: clamp(15px, 1.25vw, 22px); }
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
-    .closing svg { animation: contour linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+    .closing img { animation: contour linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
     @keyframes contour { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
   }
 }
 @media (max-width: 700px) {
   .featured, .inspection { grid-template-columns: 1fr; gap: 36px; }
   .featured a:first-child div { position: relative; inset: auto; margin: 16px var(--gutter) 24px; }
-  .featured a:first-child svg { height: 84vw; }
-  .featured svg { height: 62vw; }
-  .inspection > svg { height: 86vw; }
+  .featured a:first-child img { height: 84vw; }
+  .featured img { height: 62vw; }
+  .inspection > img { height: 86vw; }
 }

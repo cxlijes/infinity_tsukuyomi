@@ -9,7 +9,7 @@
 .catalog-body strong { font-size: clamp(18px, 1.9vw, 29px); font-weight: 600; }
 .catalog-body small { display: block; font-size: clamp(14px, 1.12vw, 18px); color: #555; margin-top: 5px; }
 .catalog-photo { position: relative; min-height: 300px; }
-.catalog-photo svg { position: absolute; inset: 0; }
+.catalog-photo img { position: absolute; inset: 0; }
 .thumbnail { display: none; }
 .highlight strong { color: var(--moon); }
 .consult { text-align: center; padding: 56px 20px; }

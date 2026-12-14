@@ -5,9 +5,9 @@
 .works p { margin-block: 36px; }
 .work-list { display: grid; grid-template-columns: 7fr 5fr; gap: 48px 24px; margin-top: 40px; }
 .work-list a:first-child { grid-column: 1/-1; }
-.work-list svg { height: 25vw; max-height: 480px; transition: filter .35s; }
-.work-list a:hover svg { filter: brightness(1.12); }
-.work-list a:first-child svg { height: 44vw; max-height: 780px; }
+.work-list img { height: 25vw; max-height: 480px; transition: filter .35s; }
+.work-list a:hover img { filter: brightness(1.12); }
+.work-list a:first-child img { height: 44vw; max-height: 780px; }
 .work-list small { display: block; color: #57595c; margin-top: 18px; }
 .work-list h2 { font-size: clamp(17px, 1.7vw, 28px); font-weight: 600; margin: 6px 0 18px; }
 .works .filter-button { display: none; }
@@ -21,5 +21,5 @@
   .works > .work-filters { display: none; }
   .works .filter-button { display: flex; width: 100%; margin: 26px 0 18px; }
   .work-list { grid-template-columns: 1fr; gap: 42px; margin-top: 28px; }
-  .work-list a svg, .work-list a:first-child svg { height: 60vw; }
+  .work-list a img, .work-list a:first-child img { height: 60vw; }
 }

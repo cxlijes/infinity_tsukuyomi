@@ -13,7 +13,7 @@
   display: block;
   mask-image: linear-gradient(transparent, black 3%, black 90%, transparent);
 }
-.hero-image img { display: block; width: 100%; transform: translateY(-7%); }
+.hero-image img { display: block; width: 100%; height: auto; transform: translateY(-7%); }
 .hero h1 {
   font-size: clamp(18px, 1.44vw, 30px);
   font-weight: 400;
@@ -42,7 +42,7 @@
   .hero-buttons { margin-top: 16px; gap: 12px; }
 }
 .reflections { display: grid; grid-template-columns: 56% 44%; height: clamp(200px, 28vw, 460px); overflow: hidden; }
-.reflections svg { min-height: 0; min-width: 0; }
+.reflections img { min-height: 0; min-width: 0; }
 .banner {
   position: relative;
   height: clamp(165px, 23.5vw, 410px);
@@ -52,10 +52,10 @@
   color: var(--paper);
   background: var(--ink);
 }
-.banner svg { position: absolute; inset: 0; opacity: .55; z-index: -1; }
+.banner img { position: absolute; inset: 0; opacity: .55; z-index: -1; }
 .banner strong { font-size: min(16vw, 270px); text-transform: uppercase; line-height: 1; letter-spacing: -.05em; font-weight: 800; }
 .banner[data-light=true] { color: var(--ink); background: white; }
-.banner[data-light=true] svg { opacity: 1; }
+.banner[data-light=true] img { opacity: 1; }
 .banner[data-light=true]::after {
   content: '';
   position: absolute;
@@ -90,11 +90,11 @@
   @keyframes gleam { from { transform: translateX(-58%); opacity: 0; } 45% { opacity: 1; } to { transform: translateX(58%); opacity: 0; } }
   @supports (animation-timeline: view()) {
     .hero-image img { animation: approach linear both; animation-timeline: view(); animation-range: exit; }
-    .reflections svg { animation: approach linear both; animation-timeline: view(); animation-range: entry 0% exit 100%; }
+    .reflections img { animation: approach linear both; animation-timeline: view(); animation-range: entry 0% exit 100%; }
     .banner[data-light=true]::after { animation: film linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
     @keyframes approach { to { scale: 1.2; } }
     @keyframes film { from { transform: translateX(-100%); } }
   }
-  .banner svg { animation: reveal .35s ease-out; }
+  .banner img { animation: reveal .35s ease-out; }
   @keyframes reveal { from { opacity: .1; } }
 }

@@ -14,7 +14,7 @@
 .selection span { color: #565656; }
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
 .steps figure { margin: 0; }
-.steps svg { width: 100%; height: auto; aspect-ratio: 1.5; filter: grayscale(1); }
+.steps img { width: 100%; height: auto; aspect-ratio: 1.5; filter: grayscale(1); }
 .steps figcaption { margin-top: 16px; font-size: clamp(16px, 1.35vw, 22px); font-weight: 600; }
 .estimate { text-align: center; padding: 54px 20px; }
 .estimate h2 { font-size: clamp(20px, 2.2vw, 32px); margin-bottom: 24px; }
@@ -28,15 +28,15 @@
 @media (max-width: 700px) {
   .service-links a:first-child { width: 100%; }
   .steps { grid-template-columns: 1fr; gap: 28px; }
-  .steps svg { aspect-ratio: 2.2; }
+  .steps img { aspect-ratio: 2.2; }
   .steps figcaption { margin-top: 10px; }
 }
 .service-project { display: grid; grid-template-columns: 1fr 1fr; align-items: center; background: var(--ink); color: var(--paper); }
 .service-project div { padding: 46px var(--gutter); }
 .service-project h2 { margin: 14px 0 32px; font-size: clamp(22px, 2vw, 36px); }
-.service-project svg { height: clamp(260px, 25vw, 470px); mask-image: linear-gradient(90deg, transparent, black 28%); }
+.service-project img { height: clamp(260px, 25vw, 470px); mask-image: linear-gradient(90deg, transparent, black 28%); }
 @media (max-width: 700px) {
   .service-project { grid-template-columns: 1fr; }
-  .service-project svg { grid-row: 1; mask-image: linear-gradient(black 80%, transparent); height: 55vw; }
+  .service-project img { grid-row: 1; mask-image: linear-gradient(black 80%, transparent); height: 55vw; }
   .service-project div { padding-top: 12px; }
 }

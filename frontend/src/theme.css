@@ -26,6 +26,7 @@ main:focus { outline: none; }
 .skip { position: fixed; top: -100px; z-index: 3; background: var(--ink); padding: 1rem; }
 .skip:focus { top: 0; left: 10px; }
 .container { width: var(--content); margin-inline: auto; }
+.photo { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; }
 .paper { color-scheme: light; background: var(--paper); color: var(--ink); }
 .paper .button { background: var(--ink); color: var(--paper); }
 .paper .button:hover { background: #333; }

@@ -10,7 +10,7 @@
 .columns h3 { margin: 0 0 14px; font-size: 19px; font-weight: 600; }
 .story > a { display: inline-block; margin-top: 36px; }
 .columns button { padding: 0; text-align: left; align-self: start; cursor: zoom-in; }
-.columns svg { height: auto; aspect-ratio: 1.5; margin-bottom: 16px; filter: grayscale(1); }
+.columns img { height: auto; aspect-ratio: 1.5; margin-bottom: 16px; filter: grayscale(1); }
 .final-photo { display: block; padding: 0; width: 100%; height: clamp(230px, 55vw, 94vh); cursor: zoom-in; mask-image: linear-gradient(black 88%, transparent); }
 .project-end { text-align: center; padding-block: 48px; }
 .project-end a { display: block; border-top: 1px solid var(--line); padding-top: 32px; text-align: left; margin-top: 48px; }
