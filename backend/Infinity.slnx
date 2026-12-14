@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Infinity.Domain/Infinity.Domain.csproj" />
+    <Project Path="src/Infinity.Application/Infinity.Application.csproj" />
+    <Project Path="src/Infinity.Infrastructure/Infinity.Infrastructure.csproj" />
+    <Project Path="src/Infinity.Api/Infinity.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Infinity.Tests/Infinity.Tests.csproj" />
+  </Folder>
+</Solution>
