@@ -53,25 +53,24 @@
 .banner {
   position: relative;
   height: clamp(165px, 23.5vw, 410px);
+  overflow: clip;
+  background: var(--ink);
+}
+.banner > div {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
   isolation: isolate;
-  overflow: clip;
-  color: var(--paper);
   background: var(--ink);
+  color: var(--paper);
+  transition: opacity .4s ease-in-out;
 }
+.banner [aria-hidden=true] { opacity: 0; }
 .banner img { position: absolute; inset: 0; opacity: .55; z-index: -1; }
 .banner strong { font-size: min(16vw, 270px); text-transform: uppercase; line-height: 1; letter-spacing: -.05em; font-weight: 800; }
-.banner[data-light=true] { color: var(--ink); background: var(--surface); }
-.banner[data-light=true] img { opacity: 1; }
-.banner[data-light=true]::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(0 100%, 19% 59%, 100% 8%, 100% 100%);
-  background: rgb(255 255 255 / 27%);
-  pointer-events: none;
-}
+.banner [data-light=true] { color: var(--ink); background: var(--surface); }
+.banner [data-light=true] img { opacity: 1; }
 .choice { padding-block: clamp(36px, 3.5vw, 60px); text-align: center; }
 .choice h2 { margin-bottom: 30px; }
 .matches { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 32px; }
@@ -83,25 +82,135 @@
   .banner strong { font-size: 18vw; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :global(html):has(.hero) { scroll-behavior: smooth; }
+  :global(html):has(.opening) { scroll-behavior: smooth; }
   .hero-image { position: relative; }
   .hero-image::after {
     content: '';
     position: absolute;
-    inset: 45% 0 30%;
-    background: linear-gradient(110deg, transparent 38%, #ffffff29 49%, #ffffff61 50%, #ffffff12 52%, transparent 62%);
-    mix-blend-mode: overlay;
+    inset: 43% 23% 38%;
+    background: linear-gradient(110deg, transparent 38%, #ffffff4d 47%, #fff 50%, #ffffff4d 53%, transparent 62%);
+    background-size: 220% 100%;
     mask-image: radial-gradient(ellipse, black, transparent 70%);
-    animation: gleam 1.65s .2s ease-in-out both;
+    animation: gleam 1.2s .15s ease-in-out both;
     pointer-events: none;
   }
-  @keyframes gleam { from { transform: translateX(-58%); opacity: 0; } 45% { opacity: 1; } to { transform: translateX(58%); opacity: 0; } }
-  @supports (animation-timeline: view()) {
-    .hero-image img { animation: approach linear both; animation-timeline: view(); animation-range: exit; }
-    .banner[data-light=true]::after { animation: film linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
-    @keyframes approach { to { scale: 1.2; } }
-    @keyframes film { from { transform: translateX(-100%); } }
+  @keyframes gleam {
+    from { background-position: 110% 0; opacity: 0; }
+    50% { opacity: .8; }
+    to { background-position: -10% 0; opacity: 0; }
   }
-  .banner img { animation: reveal .35s ease-out; }
-  @keyframes reveal { from { opacity: .1; } }
+  .matches { animation: reveal .4s ease-out; }
+  @keyframes reveal { from { opacity: 0; } }
+}
+
+/* The opening stays in place while the scroll moves from hood to chrome.
+   On short screens and with reduced motion, keep the two separate photos. */
+@media (prefers-reduced-motion: no-preference) and (min-height: 580px) {
+  @supports (animation-timeline: view()) and (timeline-scope: --drive) {
+    main:has(> .opening) { timeline-scope: --drive; }
+    .opening {
+      position: relative;
+      z-index: 1;
+      pointer-events: none;
+      view-timeline: --drive block;
+      view-timeline-inset: var(--bar) 0;
+      --overlap: calc(100vh - var(--bar));
+      margin-bottom: calc(-1 * var(--overlap));
+      background: linear-gradient(white 0 0) top / 100% calc(100% - var(--overlap)) no-repeat;
+    }
+    .opening::after { content: ''; display: block; height: 80svh; }
+    .scene { position: sticky; top: var(--bar); overflow: clip; }
+    @media (min-aspect-ratio: 19/10) {
+      .hero { padding-bottom: 20px; }
+      .hero-image {
+        width: min(185svh, 2200px);
+        mask-image: linear-gradient(transparent, black 3% 90%, transparent),
+                    linear-gradient(90deg, transparent, black 14% 86%, transparent);
+        mask-composite: intersect;
+      }
+    }
+    @media (max-width: 599px) {
+      .hero { padding-bottom: clamp(20px, 100svh - var(--bar) - 119vw - 194px, 15svh); }
+      .hero-image { max-height: calc(100svh - var(--bar) - 214px); }
+    }
+    .hero { animation-name: fade; }
+    .hero-buttons { pointer-events: auto; animation-name: leave; }
+    .reflections {
+      position: absolute;
+      inset: 0;
+      display: block;
+      overflow: clip;
+      padding: 0;
+      z-index: 1;
+      animation-name: pass;
+    }
+    .reflections img { position: absolute; inset: 0; }
+    .reflections img:first-child { animation-name: hood; }
+    .reflections img:last-child { animation-name: chrome; }
+    .reflections::before, .reflections::after, .banner::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+    }
+    .reflections::before {
+      background: linear-gradient(155deg, transparent 43%, #ffffff2b 49%, #ffffffa6 50%, transparent 55%);
+      animation-name: reflection;
+    }
+    .reflections::after {
+      background: linear-gradient(112deg, transparent 28%, #ffffff22 43%, #ffffffd9 49%, white 50%, #ffffff77 52%, transparent 71%);
+      animation-name: flare;
+    }
+    .banner::after {
+      background: linear-gradient(106deg, transparent 39%, #ffffff4d 48%, white 49%, #0003 50%, transparent 54%);
+      animation-name: film;
+    }
+    .hero, .hero-buttons, .reflections, .reflections img, .reflections::before, .reflections::after, .banner::after {
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --drive;
+      animation-range: contain;
+    }
+    @keyframes fade {
+      0%, 15% { opacity: 1; }
+      16%, 100% { opacity: 0; }
+    }
+    @keyframes leave {
+      0%, 15% { visibility: visible; }
+      16%, 100% { visibility: hidden; }
+    }
+    @keyframes pass {
+      0%, 99%, 100% { opacity: 0; }
+      15%, 82% { opacity: 1; }
+      0%, 12%, 92%, 100% { pointer-events: none; }
+      13%, 91% { pointer-events: auto; }
+    }
+    @keyframes hood {
+      from { transform: scale(1.04); }
+      49% { opacity: 1; }
+      50%, 100% { transform: translate(10%, 12%) scale(1.72); opacity: 0; }
+    }
+    @keyframes chrome {
+      0%, 37% { transform: translate(18%, 15%) scale(1.48); opacity: 0; }
+      49%, 66% { opacity: 1; }
+      84%, 100% { transform: translate(-32%, -24%) scale(1.9); opacity: 0; }
+    }
+    @keyframes reflection {
+      0%, 6% { transform: translateY(76%); opacity: 0; }
+      20%, 36% { opacity: .85; }
+      48%, 100% { transform: translateY(-76%); opacity: 0; }
+    }
+    @keyframes flare {
+      0%, 45% { transform: translateX(80%); opacity: 0; }
+      64% { transform: translateX(24%); opacity: .8; }
+      76% { transform: translateX(-6%) scaleX(2.4); opacity: 1; }
+      89%, 100% { transform: translateX(-30%) scaleX(5); opacity: 0; }
+    }
+    @keyframes film {
+      0%, 83% { transform: translateX(-72%); }
+      100% { transform: translateX(72%); }
+    }
+  }
 }

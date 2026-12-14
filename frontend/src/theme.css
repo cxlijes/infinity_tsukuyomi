@@ -58,13 +58,32 @@ main:focus { outline: none; }
 .faq details:last-child { border-bottom: 1px solid #ccc; }
 .faq summary { list-style: none; display: flex; justify-content: space-between; gap: 24px; cursor: pointer; font-size: clamp(16px, 1.45vw, 22px); font-weight: 600; padding-block: 24px; }
 .faq summary::-webkit-details-marker { display: none; }
-.faq summary::after { content: '+'; font-size: 24px; line-height: 1; }
-.faq details[open] summary::after { content: '−'; }
+.faq summary::after {
+  content: '';
+  flex: none;
+  width: 16px;
+  height: 16px;
+  align-self: center;
+  background: linear-gradient(currentColor 0 0) center / 100% 2px no-repeat,
+              linear-gradient(currentColor 0 0) center / 2px 100% no-repeat;
+  transition: background-size .22s ease;
+}
+.faq details[open] summary::after { background-size: 100% 2px, 2px 0%; }
+@supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+  .faq details::details-content {
+    interpolate-size: allow-keywords;
+    height: 0;
+    overflow: clip;
+    opacity: 0;
+    transition: height .22s ease, opacity .22s ease, content-visibility .22s allow-discrete;
+  }
+  .faq details[open]::details-content { height: auto; opacity: 1; }
+}
 .faq details p { padding-bottom: 26px; max-width: 62ch; color: #424242; }
 @media (max-width: 840px) { .faq { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
-    .paper figure, .faq, .paper article { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
+    .paper figure, .paper article { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 45%; }
     @keyframes rise { from { opacity: .25; transform: translateY(22px); } }
   }
 }

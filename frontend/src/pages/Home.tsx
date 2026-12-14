@@ -1,5 +1,4 @@
 import { Action } from '../ui/Controls'
-import { useState } from 'react'
 import { Link } from 'react-router'
 import { catalog } from '../catalog'
 import { useBooking } from '../booking'
@@ -17,43 +16,50 @@ const goals = [
 
 export default function Home() {
   const { update, form } = useBooking()
-  const [goal, setGoal] = useState(goals.find(item => item.label === form.topic) ?? goals[0]!)
+  const goal = goals.find(item => item.label === form.topic) ?? goals[0]!
   return (
     <>
       <title>Детейлинг и стайлинг Mercedes-Benz — Infinity Tsukuyomi</title>
-      <section className={styles.hero}>
-        <picture className={styles.heroImage}>
-          <source media="(max-width: 599px)" srcSet={mobile} width="1080" height="2340" />
-          <img alt="" src={desktop} width="1920" height="1080" fetchPriority="high" />
-        </picture>
-        <h1>Детейлинг и стайлинг Mercedes-Benz</h1>
-        <div className={styles.heroButtons}>
-          <Action to="#choice">Выбрать услугу</Action>
-          <Action to="/works" variant="outline">Наши работы</Action>
+      <div className={styles.opening}>
+        <div className={styles.scene}>
+          <section className={styles.hero}>
+            <picture className={styles.heroImage}>
+              <source media="(max-width: 599px)" srcSet={mobile} width="1080" height="2340" />
+              <img alt="" src={desktop} width="1920" height="1080" fetchPriority="high" />
+            </picture>
+            <h1>Детейлинг и стайлинг Mercedes-Benz</h1>
+            <div className={styles.heroButtons}>
+              <Action to="#choice">Выбрать услугу</Action>
+              <Action to="/works" variant="outline">Наши работы</Action>
+            </div>
+          </section>
+          <div className={styles.reflections}>
+            <Photo sheet="studio" index={0} />
+            <Photo sheet="studio" index={1} />
+          </div>
         </div>
-      </section>
-      <div className={styles.reflections}>
-        <Photo sheet="studio" index={0} />
-        <Photo sheet="studio" index={1} />
       </div>
       <section id="choice" className="paper">
-        <div className={styles.banner} data-light={goal.photo === 2}>
-          <Photo key={goal.title} sheet={goal.photo === 2 ? 'studio' : 'finish'} index={goal.photo} />
-          <strong>{goal.title}</strong>
+        <div className={styles.banner}>
+          {goals.map(item => (
+            <div key={item.title} data-light={item.photo === 2} aria-hidden={item !== goal}>
+              <Photo sheet={item.photo === 2 ? 'studio' : 'finish'} index={item.photo} />
+              <strong>{item.title}</strong>
+            </div>
+          ))}
         </div>
         <div className={`container ${styles.choice}`}>
           <h2 className="heading">Что хотите изменить?</h2>
           <div className="tabs" role="group" aria-label="Задача">
             {goals.map(item => (
               <button key={item.title} aria-pressed={goal === item} onClick={() => {
-                setGoal(item)
                 update({ topic: item.label, serviceId: '', variantIds: [], projectId: '' })
               }}>
                 {item.label}
               </button>
             ))}
           </div>
-          <nav aria-label="Подходящие услуги" className={styles.matches}>
+          <nav key={goal.title} aria-label="Подходящие услуги" className={styles.matches}>
             {catalog.filter(item => item.group === goal.group).map(item =>
               <Link key={item.id} to={item.path}>{item.title}<span aria-hidden="true">↗</span></Link>)}
           </nav>

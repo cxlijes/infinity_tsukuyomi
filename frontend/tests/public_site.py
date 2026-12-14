@@ -26,8 +26,8 @@ with sync_playwright() as pw:
         page.wait_for_timeout(50)
         if page.evaluate('document.documentElement.scrollWidth')>width: errors.append('overflow '+page.url+' '+str(width))
     def check_home_photos():
-        page.emulate_media(reduced_motion='no-preference')
-        for width,height in [(390,844),(768,1024),(1440,810),(1920,1080)]:
+        sizes=[(390,844),(768,1024),(1440,810),(1920,1080),(1905,770)]
+        for width,height in sizes:
             layout(width,height)
             page.locator('.reflections').evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
             gaps=page.evaluate("""async () => {
@@ -42,6 +42,31 @@ with sync_playwright() as pw:
                 ]
             }""")
             assert min(gaps)>=7.9, (width,gaps)
+        page.emulate_media(reduced_motion='no-preference')
+        for width,height in sizes:
+            layout(width,height)
+            distance=page.evaluate("document.querySelector('#choice').offsetTop-document.querySelector('header').offsetHeight")
+            for progress,visible in [(0,'.hero'),(.26,'.reflections img:first-child'),(.58,'.reflections img:last-child'),(1,'.banner'),(0,'.hero')]:
+                page.evaluate("y=>window.scrollTo({top:y,behavior:'instant'})",progress*distance)
+                page.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+                expect(page.locator(visible)).to_be_in_viewport()
+                if progress in (0,1):
+                    expect(page.locator('.reflections')).to_have_css('opacity','0')
+                else:
+                    expect(page.locator('.reflections')).to_have_css('opacity','1')
+                    expect(page.locator(visible)).to_have_css('opacity','1')
+        click('Выбрать услугу')
+        expect(page.locator('#choice')).to_be_in_viewport()
+        for label,title in [('Вернуть блеск','Блеск'),('Изменить вид','Стиль'),('Защитить кузов','Защита')]:
+            click(label)
+            active=page.locator('.banner [aria-hidden=false]')
+            expect(active).to_have_text(title)
+            expect(active).to_have_css('opacity','1')
+        question=page.locator('.faq summary').nth(1)
+        question.click()
+        expect(page.locator('.faq details p').nth(1)).to_be_visible()
+        question.click()
+        expect(page.locator('.faq details p').nth(1)).to_be_hidden()
         page.emulate_media(reduced_motion='reduce')
     try:
         paths=['/','/services','/works','/studio','/contacts','/privacy','/consent','/request','/request/receipt','/unknown']+['/services/'+k for k in ['ppf','ceramic','polishing','interior','vinyl','chrome-delete']]+['/works/'+k for k in ['g-class','s-class','gle']]
