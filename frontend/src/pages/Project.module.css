@@ -1,0 +1,34 @@
+.project-hero { position: relative; display: flex; flex-direction: column; justify-content: space-between; align-items: start; padding: 32px var(--gutter) clamp(36px, 5vw, 88px); height: clamp(390px, 55vw, 92svh); }
+.cover { position: absolute; inset: 0; padding: 0; width: 100%; height: 100%; cursor: zoom-in; }
+.cover::after { position: absolute; inset: 0; content: ''; background: linear-gradient(#08080899, transparent 30%, transparent 58%, var(--ink)); }
+.project-hero > a, .project-hero > div { position: relative; }
+.project-hero > a { background: rgb(8 8 8 / 78%); padding: 8px 12px 12px; border-radius: var(--radius); }
+.project-hero > div { pointer-events: none; }
+.project-hero h1 { margin-top: 12px; }
+.story { padding-block: clamp(46px, 6vw, 100px); }
+.columns { margin-top: 46px; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(20px, 2.4vw, 44px); }
+.columns h3 { margin: 0 0 14px; font-size: 19px; font-weight: 600; }
+.story > a { display: inline-block; margin-top: 36px; }
+.columns button { padding: 0; text-align: left; align-self: start; cursor: zoom-in; }
+.columns svg { height: auto; aspect-ratio: 1.5; margin-bottom: 16px; filter: grayscale(1); }
+.final-photo { display: block; padding: 0; width: 100%; height: clamp(230px, 55vw, 94vh); cursor: zoom-in; mask-image: linear-gradient(black 88%, transparent); }
+.project-end { text-align: center; padding-block: 48px; }
+.project-end a { display: block; border-top: 1px solid var(--line); padding-top: 32px; text-align: left; margin-top: 48px; }
+.project-end small { color: var(--muted); }
+.project-end a > span { display: flex; justify-content: space-between; gap: 18px; font-size: clamp(18px, 2vw, 30px); font-weight: 600; margin-top: 10px; }
+.transfer, .gallery { color: var(--paper); background: var(--ink); border: none; }
+:global(body):has(dialog[open]) { overflow: hidden; }
+.transfer { width: min(94vw, 490px); padding: 32px; }
+.transfer[open] { display: grid; gap: 24px; }
+.transfer button { white-space: normal; }
+.transfer::backdrop { background: #000a; }
+.gallery { inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 14px var(--gutter) 24px; }
+.gallery[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 16px; }
+.gallery > div { display: flex; align-items: center; justify-content: space-between; text-align: center; gap: 12px; }
+.gallery button { font-size: 30px; min-width: 46px; min-height: 46px; }
+@media (max-width: 760px) {
+  .columns { grid-template-columns: 1fr; gap: 32px; }
+  .project-hero { height: max(360px, 80vw); }
+  .project-hero h1 { font-size: 23px; }
+  .gallery p { font-size: 14px; }
+}

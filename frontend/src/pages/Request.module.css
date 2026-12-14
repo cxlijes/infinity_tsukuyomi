@@ -1,0 +1,36 @@
+.request { display: grid; grid-template-columns: 43% 57%; }
+.request-intro { padding: clamp(48px, 6vw, 110px) 4vw 36px max(var(--gutter), (100vw - 1520px) / 2); }
+.request-intro p { font-size: clamp(16px, 1.3vw, 20px); color: var(--muted); margin-top: 24px; max-width: 39ch; }
+.request-photo { aspect-ratio: 1.4; margin-top: 48px; }
+.request-body { padding: clamp(40px, 4vw, 76px) var(--gutter) 56px 6vw; }
+.request-body form { max-width: 600px; }
+.request-body fieldset { border: 0; min-width: 0; display: grid; grid-template-columns: 100%; gap: 24px; padding: 0; margin: 0; }
+.request-body label { display: grid; gap: 8px; font-size: 15px; font-weight: 600; }
+.request-body :is(input:not([type=checkbox]), select, textarea) {
+  border: 1px solid #bbbcb9; background: white; width: 100%; min-width: 0;
+  padding: 13px 15px; font-size: 16px; font-weight: 450; border-radius: var(--radius);
+}
+.request-body textarea { resize: vertical; }
+.request-body :is(input, select, textarea):focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.request-body [aria-invalid=true] { border-color: var(--moon) !important; }
+.request-body p { color: #585858; font-size: 14px; }
+.request-body [role=alert] { color: var(--moon); font-size: 14px; }
+.request-body label.agreement { display: flex; align-items: flex-start; gap: 12px; font-weight: 500; margin-bottom: 6px; cursor: pointer; }
+.agreement input { width: 20px; height: 20px; flex: none; margin: 1px 0; accent-color: var(--ink); }
+.request-body [role=group] label { margin-top: 12px; }
+.preference { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 16px; }
+.preference button { min-height: 52px; }
+.documents { display: grid; gap: 16px; justify-items: start; margin-bottom: 6px; }
+@media (max-width: 760px) {
+  .request { grid-template-columns: 100%; }
+  .request-intro, .request-body { padding: 36px var(--gutter) 44px; }
+  .request-intro p { margin-top: 18px; }
+  .request-photo { display: none; }
+  .request-body form { margin-inline: auto; }
+}
+@media (max-width: 440px) {
+  .preference { grid-template-columns: 1fr; gap: 4px; justify-items: start; }
+  .preference label { width: 100%; }
+  .preference button { min-height: 36px; }
+}
+.reference { display: flex; flex-wrap: wrap; gap: 18px; justify-content: space-between; }

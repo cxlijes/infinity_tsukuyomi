@@ -1,0 +1,42 @@
+.service { display: grid; grid-template-columns: 41% 55%; gap: 48px 4%; padding-block: 36px 48px; }
+.intro { align-self: end; }
+.intro a { color: var(--muted); }
+.intro h1 { font-size: clamp(30px, 3.5vw, 56px); letter-spacing: -.03em; line-height: 1.14; margin-block: 50px 28px; }
+.intro p, .options p { font-size: clamp(16px, 1.3vw, 21px); }
+.service-photo { grid-row: span 2; aspect-ratio: 1.18; }
+.service-links { display: flex; flex-wrap: wrap; align-items: center; gap: 26px; align-self: start; }
+.options { padding-block: clamp(40px, 5vw, 72px); }
+.options h2 { margin-bottom: 32px; }
+.options h2:not(:first-child) { margin-top: clamp(44px, 5vw, 80px); }
+.options button.example { border-color: var(--moon); box-shadow: 0 1px var(--moon); font-weight: 600; }
+.options p { margin-block: 28px 20px; }
+.selection { display: flex; gap: 8px 24px; flex-wrap: wrap; align-items: center; font-size: 15px; }
+.selection span { color: #565656; }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.steps figure { margin: 0; }
+.steps svg { width: 100%; height: auto; aspect-ratio: 1.5; filter: grayscale(1); }
+.steps figcaption { margin-top: 16px; font-size: clamp(16px, 1.35vw, 22px); font-weight: 600; }
+.estimate { text-align: center; padding: 54px 20px; }
+.estimate h2 { font-size: clamp(20px, 2.2vw, 32px); margin-bottom: 24px; }
+@media (max-width: 860px) {
+  .service { display: flex; flex-direction: column; gap: 28px; padding-block: 30px 44px; }
+  .intro { align-self: stretch; }
+  .intro h1 { margin-block: 30px 16px; font-size: clamp(25px, 6.9vw, 42px); }
+  .service-photo { aspect-ratio: 1.5; width: 100%; }
+  .service-links { width: 100%; justify-content: center; }
+}
+@media (max-width: 700px) {
+  .service-links a:first-child { width: 100%; }
+  .steps { grid-template-columns: 1fr; gap: 28px; }
+  .steps svg { aspect-ratio: 2.2; }
+  .steps figcaption { margin-top: 10px; }
+}
+.service-project { display: grid; grid-template-columns: 1fr 1fr; align-items: center; background: var(--ink); color: var(--paper); }
+.service-project div { padding: 46px var(--gutter); }
+.service-project h2 { margin: 14px 0 32px; font-size: clamp(22px, 2vw, 36px); }
+.service-project svg { height: clamp(260px, 25vw, 470px); mask-image: linear-gradient(90deg, transparent, black 28%); }
+@media (max-width: 700px) {
+  .service-project { grid-template-columns: 1fr; }
+  .service-project svg { grid-row: 1; mask-image: linear-gradient(black 80%, transparent); height: 55vw; }
+  .service-project div { padding-top: 12px; }
+}

@@ -1,0 +1,25 @@
+.works { padding-block: clamp(42px, 6vw, 94px); min-height: 70vh; }
+.works h1 { font-size: clamp(30px, 4.3vw, 68px); line-height: 1.15; letter-spacing: -.03em; }
+.work-filters { display: flex; gap: 28px; margin: 42px 0 24px; }
+.work-filters select { flex: 1; background: transparent; padding: 14px 0; border: 0; border-bottom: 1px solid #999; min-width: 0; font-weight: 500; cursor: pointer; }
+.works p { margin-block: 36px; }
+.work-list { display: grid; grid-template-columns: 7fr 5fr; gap: 48px 24px; margin-top: 40px; }
+.work-list a:first-child { grid-column: 1/-1; }
+.work-list svg { height: 25vw; max-height: 480px; transition: filter .35s; }
+.work-list a:hover svg { filter: brightness(1.12); }
+.work-list a:first-child svg { height: 44vw; max-height: 780px; }
+.work-list small { display: block; color: #57595c; margin-top: 18px; }
+.work-list h2 { font-size: clamp(17px, 1.7vw, 28px); font-weight: 600; margin: 6px 0 18px; }
+.works .filter-button { display: none; }
+.filter-panel { border: none; padding: 28px; background: var(--paper); width: min(94vw, 440px); }
+.filter-panel::backdrop { background: #000a; }
+.filter-panel > div:first-child { display: flex; align-items: center; justify-content: space-between; font-size: 20px; }
+.filter-panel > div:first-child button { font-size: 30px; }
+.filter-panel > button { width: 100%; margin-top: 18px; }
+.filter-panel .work-filters { flex-direction: column; }
+@media (max-width: 700px) {
+  .works > .work-filters { display: none; }
+  .works .filter-button { display: flex; width: 100%; margin: 26px 0 18px; }
+  .work-list { grid-template-columns: 1fr; gap: 42px; margin-top: 28px; }
+  .work-list a svg, .work-list a:first-child svg { height: 60vw; }
+}

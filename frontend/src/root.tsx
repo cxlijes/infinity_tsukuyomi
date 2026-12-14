@@ -3,6 +3,7 @@ import { Links, Meta, Outlet, Scripts, ScrollRestoration } from 'react-router'
 import '@fontsource-variable/montserrat'
 import './theme.css'
 import { Header, Footer } from './ui/Shell'
+import { useBookingState } from './booking'
 
 export function Layout({ children }: { children: ReactNode }) {
   return (
@@ -25,11 +26,12 @@ export function Layout({ children }: { children: ReactNode }) {
 }
 
 export default function App() {
+  const booking = useBookingState()
   return (
     <>
       <a className="skip" href="#main">К содержанию</a>
       <Header />
-      <main id="main" tabIndex={-1}><Outlet /></main>
+      <main id="main" tabIndex={-1}><Outlet context={booking} /></main>
       <Footer />
     </>
   )

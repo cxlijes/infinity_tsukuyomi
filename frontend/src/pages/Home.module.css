@@ -41,3 +41,60 @@
   .hero-image img { position: absolute; bottom: 0; transform: translateY(39%); }
   .hero-buttons { margin-top: 16px; gap: 12px; }
 }
+.reflections { display: grid; grid-template-columns: 56% 44%; height: clamp(200px, 28vw, 460px); overflow: hidden; }
+.reflections svg { min-height: 0; min-width: 0; }
+.banner {
+  position: relative;
+  height: clamp(165px, 23.5vw, 410px);
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  color: var(--paper);
+  background: var(--ink);
+}
+.banner svg { position: absolute; inset: 0; opacity: .55; z-index: -1; }
+.banner strong { font-size: min(16vw, 270px); text-transform: uppercase; line-height: 1; letter-spacing: -.05em; font-weight: 800; }
+.banner[data-light=true] { color: var(--ink); background: white; }
+.banner[data-light=true] svg { opacity: 1; }
+.banner[data-light=true]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 100%, 19% 59%, 100% 8%, 100% 100%);
+  background: rgb(255 255 255 / 27%);
+  pointer-events: none;
+}
+.choice { padding-block: clamp(36px, 3.5vw, 60px); text-align: center; }
+.choice h2 { margin-bottom: 30px; }
+.matches { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 32px; }
+.matches a { display: flex; justify-content: space-between; align-items: center; text-align: left; font-size: clamp(17px, 1.7vw, 28px); font-weight: 600; }
+.matches a:hover { color: var(--moon); }
+.matches span { font-size: 24px; }
+@media (max-width: 700px) {
+  .matches { grid-template-columns: 1fr; gap: 14px; }
+  .banner strong { font-size: 18vw; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html):has(.hero) { scroll-behavior: smooth; }
+  .hero-image { position: relative; }
+  .hero-image::after {
+    content: '';
+    position: absolute;
+    inset: 45% 0 30%;
+    background: linear-gradient(110deg, transparent 38%, #ffffff29 49%, #ffffff61 50%, #ffffff12 52%, transparent 62%);
+    mix-blend-mode: overlay;
+    mask-image: radial-gradient(ellipse, black, transparent 70%);
+    animation: gleam 1.65s .2s ease-in-out both;
+    pointer-events: none;
+  }
+  @keyframes gleam { from { transform: translateX(-58%); opacity: 0; } 45% { opacity: 1; } to { transform: translateX(58%); opacity: 0; } }
+  @supports (animation-timeline: view()) {
+    .hero-image img { animation: approach linear both; animation-timeline: view(); animation-range: exit; }
+    .reflections svg { animation: approach linear both; animation-timeline: view(); animation-range: entry 0% exit 100%; }
+    .banner[data-light=true]::after { animation: film linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+    @keyframes approach { to { scale: 1.2; } }
+    @keyframes film { from { transform: translateX(-100%); } }
+  }
+  .banner svg { animation: reveal .35s ease-out; }
+  @keyframes reveal { from { opacity: .1; } }
+}

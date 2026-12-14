@@ -1,0 +1,15 @@
+.contacts { padding-block: clamp(40px, 6vw, 96px); }
+.contacts h1 { font-size: clamp(34px, 4vw, 64px); }
+.location { display: grid; grid-template-columns: 40% 56%; gap: 4%; margin: 44px auto 80px; }
+.location > div:first-child { display: flex; flex-direction: column; align-items: start; gap: 20px; }
+.location h2 { margin: 0; font-size: 23px; }
+.location p { max-width: 35ch; }
+.contact-photo { height: clamp(260px, 25vw, 520px); }
+.map { display: grid; place-items: center; min-height: 290px; background: repeating-linear-gradient(24deg,#e6e6e3 0 52px,transparent 52px 60px); }
+.contacts figure { margin: 32px 0; }
+.contacts figure svg { height: clamp(240px, 42vw, 800px); }
+.contacts figcaption { margin-top: 16px; color: #57595d; font-size: 14px; }
+@media (max-width: 700px) {
+  .location { grid-template-columns: 1fr; gap: 36px; margin: 32px auto 48px; }
+  .contact-photo { height: 55vw; }
+}

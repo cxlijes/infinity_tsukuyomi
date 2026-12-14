@@ -1,0 +1,13 @@
+.receipt { margin: auto; width: min(var(--content), 640px); min-height: 74svh; padding-block: clamp(64px, 8vw, 130px); text-align: center; }
+.receipt h1 { font-size: clamp(28px, 3.6vw, 54px); line-height: 1.15; margin-block: 28px 16px; letter-spacing: -.03em; }
+.receipt strong, .receipt dt { color: #57595d; }
+.receipt p { font-size: clamp(16px, 1.3vw, 20px); margin: 32px auto; max-width: 46ch; text-wrap: balance; }
+.receipt dl { margin: 40px 0; }
+.receipt dl div { display: flex; justify-content: space-between; gap: 12px; padding-block: 16px; border-block-start: 1px solid #cdcdcb; }
+.receipt dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; min-width: 0; white-space: pre-line; }
+.receipt-links { display: flex; justify-content: space-between; align-items: center; gap: 26px; flex-wrap: wrap; }
+@media (max-width: 520px) {
+  .receipt dl { font-size: 14px; }
+  .receipt-links { flex-direction: column; }
+  .receipt-links a:first-child { width: 100%; }
+}
