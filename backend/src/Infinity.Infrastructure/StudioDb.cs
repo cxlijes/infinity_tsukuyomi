@@ -24,11 +24,16 @@ public sealed class StudioDb(DbContextOptions<StudioDb> options) : IdentityUserC
     public DbSet<ResourceBlock> ResourceBlocks => Set<ResourceBlock>();
     public DbSet<VisitReminder> VisitReminders => Set<VisitReminder>();
     public DbSet<CalendarCommand> CalendarCommands => Set<CalendarCommand>();
+    public DbSet<Inspection> Inspections => Set<Inspection>();
+    public DbSet<InspectionReport> InspectionReports => Set<InspectionReport>();
+    public DbSet<Quote> Quotes => Set<Quote>();
+    public DbSet<WorkRecord> WorkRecords => Set<WorkRecord>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
         model.ConfigureCalendar();
+        model.ConfigureQuotes();
         model.Entity<StaffUser>().Property(u => u.Role).HasConversion<string>();
         model.Entity<StaffSession>().HasOne<StaffUser>().WithMany().HasForeignKey(s => s.UserId);
         model.Entity<StaffSession>().HasIndex(s => s.ExpiresAt);

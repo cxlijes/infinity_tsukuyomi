@@ -3,6 +3,7 @@ namespace Infinity.Domain;
 // One approved combination of staff, bay and equipment for a dated shift.
 public sealed class InspectionShift
 {
+    public string Purpose { get; init; } = "inspection";
     public Guid Id { get; init; } = Guid.NewGuid();
     public required Guid MasterId { get; init; }
     public required string GroupCode { get; init; }
@@ -68,6 +69,9 @@ public sealed class ResourceBlock
 // A move creates a new plan for the same visit. Superseded plans remain in history.
 public sealed class InspectionPlan
 {
+    public int? QuoteNumber { get; set; }
+    public DateTimeOffset? AdmittedAt { get; set; }
+    public string? AbortReason { get; set; }
     public Guid Id { get; init; } = Guid.NewGuid();
     public required long RequestId { get; init; }
     public Guid? VisitId { get; set; }

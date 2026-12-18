@@ -12,7 +12,7 @@ using static Infinity.Application.CalendarResult;
 namespace Infinity.Api.Staff;
 
 internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock, StudioTime studio,
-    CalendarQueries queries, AccessLog log)
+    CalendarQueries queries, AccessLog log, QuoteOperations quotes)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -35,7 +35,7 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
             request = await db.Requests.FromSql($"""SELECT * FROM "Requests" WHERE "Id" = {id.Value} FOR UPDATE""")
                 .SingleOrDefaultAsync(ct);
             var allowed = request != null && request.GroupCode == actor.FindFirstValue("group") &&
-                (input is VisitFact fact
+                (input is IMasterCommand fact
                     ? await db.Plans.AnyAsync(p => p.RequestId == id && p.VisitId == fact.VisitId &&
                         p.Shift.MasterId == employee && p.Status != "replaced", ct)
                     : request.AssignedManagerId == employee);
@@ -59,6 +59,8 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
         {
             PublishShift shift => await Publish(shift, now, ct),
             BlockResource block => await Block(block, now, ct),
+            IMasterCommand command when request != null && command is not VisitFact =>
+                await Technical(request, command, employee, now, ct),
             IBookingCommand command when request != null => await Apply(request, command, now, ct),
             _ => Error("INVALID_COMMAND")
         };
@@ -75,7 +77,9 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
                 {
                     CancelVisit c => c.Reason,
                     CheckAttendance a => a.Decision,
-                    VisitFact f => f.Fact,
+                    VisitFact f => f.AbortReason ?? f.Fact,
+                    WorkControl w => w.Passed == true ? "passed" : "defect",
+                    RecordInspection i => i.Corrects == null ? "report" : "correction",
                     ReminderCall r => r.HoursBefore == 24 ? "reminder_24h" : "reminder_3h",
                     _ => null
                 },
@@ -106,7 +110,8 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
         var end = StudioTime.Parse(input.EndsAt);
         var bay = ResourceCode(input.Bay);
         var equipment = ResourceCode(input.Equipment);
-        if (start == null || end == null || end <= now || start >= end || end - start > TimeSpan.FromDays(1) ||
+        if (input.Purpose is not ("inspection" or "work") ||
+            start == null || end == null || end <= now || start >= end || end - start > TimeSpan.FromDays(1) ||
             start.Value.Ticks % TimeSpan.TicksPerMinute != 0 || end.Value.Ticks % TimeSpan.TicksPerMinute != 0 ||
             bay == null || (input.Equipment != null && equipment == null) ||
             input.DurationMinutes is < 1 or > 1440 || input.StepMinutes is < 1 or > 1440 ||
@@ -117,12 +122,12 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
             u.Id == input.MasterId && u.Role == StaffRole.Master && u.Enabled, ct);
         if (master == null) return Error("INVALID_MASTER");
         if (await db.Shifts.AnyAsync(s => s.MasterId == master.Id && s.Bay == bay &&
-            s.Equipment == equipment && s.StartsAt < end && s.EndsAt > start, ct))
+            s.Equipment == equipment && s.Purpose == input.Purpose && s.StartsAt < end && s.EndsAt > start, ct))
             return Error("SHIFT_EXISTS", 409);
 
         var shift = new InspectionShift
         {
-            MasterId = master.Id, GroupCode = master.GroupCode, Bay = bay, Equipment = equipment,
+            MasterId = master.Id, GroupCode = master.GroupCode, Bay = bay, Equipment = equipment, Purpose = input.Purpose,
             StartsAt = start.Value, EndsAt = end.Value, DurationMinutes = input.DurationMinutes,
             StepMinutes = input.StepMinutes, SetupMinutes = input.SetupMinutes, CleanupMinutes = input.CleanupMinutes
         };
@@ -215,6 +220,7 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
                 if (!fact.Confirmed) return Error("CONFIRMATION_REQUIRED");
                 if (fact.Fact == "arrival" && visit!.Status == "confirmed")
                 {
+                    if (fact.AbortReason != null) return Error("INVALID_REASON");
                     if (now < visit.BusyFrom) return Error("TOO_EARLY", 409);
                     if (hold != null) hold.Status = "released";
                     var start = now > visit.StartsAt ? now : visit.StartsAt;
@@ -226,6 +232,7 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
                     if (actual.Fits(now, capacity.Plans, capacity.Blocks, visit.Id, hold?.Id))
                     {
                         visit.Status = "arrived";
+                        visit.AdmittedAt = now;
                         visit.BusyUntil = actual.BusyUntil;
                         visit.AtRisk = false;
                     }
@@ -239,6 +246,8 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
                 }
                 else if (fact.Fact == "released" && visit!.Status == "arrived")
                 {
+                    var refusal = await CheckRelease(visit, fact, now, ct);
+                    if (refusal != null) return refusal;
                     visit.Status = "completed";
                     visit.FinishedAt = now;
                     visit.BusyUntil = now.AddMinutes(visit.Shift.CleanupMinutes);
@@ -249,7 +258,7 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
             case HoldSlot pick:
                 if (hold != null) return Error("HOLD_EXISTS", 409);
                 return await Reserve(request, visit, null, pick.ShiftId, pick.StartsAt, pick.VisitId,
-                    pick.VisitVersion, null, ct);
+                    pick.VisitVersion, null, pick.QuoteNumber, pick.ResourcesChecked, ct);
             case ConfirmSlot book:
                 if (book.HoldId != null && (hold == null || hold.Id != book.HoldId))
                     return Error("HOLD_INACTIVE", 410);
@@ -262,7 +271,7 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
                 if (contact == null || contact.Phone != PhoneNumber.Normalize(book.Phone))
                     return Error("PHONE_CONFIRMATION_REQUIRED");
                 return await Reserve(request, visit, hold, book.ShiftId, book.StartsAt, book.VisitId,
-                    book.VisitVersion, contact, ct);
+                    book.VisitVersion, contact, book.QuoteNumber, book.ResourcesChecked, ct);
             default:
                 return Error("INVALID_COMMAND");
         }

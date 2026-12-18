@@ -83,7 +83,7 @@ internal sealed class RequestQueries(StudioDb db, AccessLog log, TimeProvider cl
                 history = r.Events.Where(e => beforeEventId == null || e.Id < beforeEventId)
                     .OrderByDescending(e => e.Id).Take(51)
                     .Select(e => new { e.Id, e.Kind, e.OccurredAt, e.ActorId, e.Version, e.ResultStatus,
-                        e.Outcome, e.Reason, e.NextContactAt, e.RecipientId, note = e.Note == null ? null : e.Note.Text })
+                         e.Outcome, e.Reason, e.QuoteNumber, e.NextContactAt, e.RecipientId, note = e.Note == null ? null : e.Note.Text })
                     .ToList()
             }).SingleOrDefaultAsync(ct);
         if (row == null) return await Deny(actor, "request_read", id, 404, "NOT_FOUND", ct);

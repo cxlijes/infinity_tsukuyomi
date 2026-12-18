@@ -19,6 +19,7 @@ internal static class StaffEndpoints
         staff.MapCustomers();
         staff.MapRequests();
         staff.MapCalendar();
+        staff.MapStudio();
         auth.MapGet("/csrf", (HttpContext http, IAntiforgery csrf) =>
             Results.Ok(new { token = csrf.GetAndStoreTokens(http).RequestToken })).AllowAnonymous();
         auth.MapPost("/login", (Login input, StaffAccounts accounts, HttpContext http, CancellationToken ct) =>

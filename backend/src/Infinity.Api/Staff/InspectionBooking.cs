@@ -7,8 +7,9 @@ namespace Infinity.Api.Staff;
 
 internal sealed partial class CalendarOperations
 {
-    private async Task<CalendarResult> Reserve(StudioRequest request, InspectionPlan? visit, InspectionPlan? hold,
-        Guid? shiftId, string? startsAt, Guid? visitId, int? visitVersion, CustomerContact? contact, CancellationToken ct)
+    internal async Task<CalendarResult> Reserve(StudioRequest request, InspectionPlan? visit, InspectionPlan? hold,
+        Guid? shiftId, string? startsAt, Guid? visitId, int? visitVersion, CustomerContact? contact,
+        int? quoteNumber, bool resourcesChecked, CancellationToken ct, bool acceptingChange = false)
     {
         if (visit != null && (visit.Status != "confirmed" || visit.VisitId != visitId || visit.VisitVersion != visitVersion))
             return Error("VISIT_CONFLICT", 409);
@@ -23,17 +24,38 @@ internal sealed partial class CalendarOperations
             s.Id == selected && s.GroupCode == request.GroupCode, ct);
         var slot = shift?.Slots().SingleOrDefault(s => s.Start == start);
         if (slot == null || shift == null ||
-            (request.ServiceId != null && !await db.Services.AnyAsync(s => s.Id == request.ServiceId && s.Available, ct)))
+            !await ServiceAvailable(request, ct))
         {
             if (hold != null) hold.Status = "released";
             return Error("INSPECTION_UNAVAILABLE", 409);
         }
         if (visit?.ShiftId == shift.Id && visit.StartsAt == start) return Error("SAME_PLAN", 409);
+        var amendment = visit?.QuoteNumber != null && quoteNumber != null && visit.QuoteNumber != quoteNumber;
+        if ((visit != null && visit.QuoteNumber != quoteNumber && !amendment) ||
+            (hold != null && hold.QuoteNumber != quoteNumber) ||
+            (shift.Purpose == "work") != quoteNumber.HasValue) return Error("PURPOSE_CONFLICT", 409);
+        DateTimeOffset? offerDeadline = null;
+        if (shift.Purpose == "work")
+        {
+            var approved = await db.Quotes.SingleOrDefaultAsync(q => q.RequestId == request.Id &&
+                q.Number == quoteNumber, ct);
+            if (amendment)
+            {
+                if (approved?.Status != "offered" || approved.BaseNumber != visit!.QuoteNumber ||
+                    (contact != null && !acceptingChange)) return Error("DECISION_REQUIRED", 409);
+                offerDeadline = approved.ValidUntil;
+            }
+            else if (approved?.Status != "accepted") return Error("WORK_NOT_AUTHORIZED", 409);
+            if (!resourcesChecked || approved == null || approved.FinishBy < slot.End ||
+                approved.DurationMinutes > shift.DurationMinutes || approved.ReportId != await quotes.CurrentReport(request, ct))
+                return Error("WORK_NOT_AUTHORIZED", 409);
+        }
 
         // A replacement may overlap its own original only. Against every other request
         // the union of both intervals remains occupied until commit or expiry.
         var capacity = await queries.Load(slot.BusyFrom, slot.BusyUntil, Now(), ct);
         var now = Now();
+        if (offerDeadline <= now) return Error("QUOTE_EXPIRED", 410);
         if (hold?.ExpiresAt <= now)
         {
             hold.Status = "expired";
@@ -50,9 +72,11 @@ internal sealed partial class CalendarOperations
         {
             // Reserve only plans that can still be confirmed throughout the full ten minutes.
             var expiry = now.AddMinutes(10);
-            if (slot.BusyFrom < expiry || (visit is { AwaitingResolution: false } && visit.StartsAt < expiry))
+            if (offerDeadline < expiry || slot.BusyFrom < expiry ||
+                (visit is { AwaitingResolution: false } && visit.StartsAt < expiry))
                 return Error("HOLD_TOO_LATE", 409);
             var pending = NewPlan(request.Id, slot, visit?.Id, expiry);
+            pending.QuoteNumber = quoteNumber;
             db.Plans.Add(pending);
             return Created(new
             {
@@ -72,6 +96,7 @@ internal sealed partial class CalendarOperations
         var plan = hold ?? NewPlan(request.Id, slot, visit?.Id, null);
         if (hold == null) db.Plans.Add(plan);
         plan.Status = "confirmed";
+        plan.QuoteNumber = quoteNumber;
         plan.VisitId = visit?.VisitId ?? Guid.NewGuid();
         plan.VisitVersion = (visit?.VisitVersion ?? 0) + 1;
         plan.ConfirmedAt = now;
@@ -86,6 +111,10 @@ internal sealed partial class CalendarOperations
         }
         return VisitResult(request, plan, visit == null);
     }
+
+    private async Task<bool> ServiceAvailable(StudioRequest request, CancellationToken ct) =>
+        request.ServiceId == null || await db.Services.AnyAsync(s => s.Id == request.ServiceId && s.Available &&
+            !s.Variants.Any(v => request.VariantIds.Contains(v.Id) && !v.Available), ct);
 
     private static InspectionPlan NewPlan(long id, InspectionSlot slot, Guid? replaces, DateTimeOffset? expires) =>
         new()
@@ -115,7 +144,7 @@ internal sealed partial class CalendarOperations
         {
             version = request.Version + 1, plan.VisitId, plan.VisitVersion, plan.Status, plan.NextCheckAt,
             plan.AwaitingResolution, plan.BusyUntil, plan.AtRisk,
-            purpose = "inspection", zone = studio.Zone,
+            purpose = plan.Shift.Purpose, plan.QuoteNumber, zone = studio.Zone,
             startsAt = studio.Local(plan.StartsAt), endsAt = studio.Local(plan.EndsAt)
         });
 }

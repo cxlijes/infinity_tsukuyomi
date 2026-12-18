@@ -36,6 +36,14 @@ internal static class RequestEndpoints
             queries.Detail(id, beforeEventId, actor, input.Reason, ct));
 
         managers.Change<RecordCall>("contacts");
+        managers.Change<IssueQuote>("quotes");
+        managers.Change<DecideQuote>("quotes/decisions");
+        managers.Change<WithdrawQuote>("quotes/withdraw");
+        managers.Change<TerminateQuote>("quotes/terminate");
+        managers.MapGet("/{id:long}/quotes", (long id, ClaimsPrincipal actor, VisitQueries queries,
+            CancellationToken ct) => queries.History(id, actor, null, ct));
+        directors.MapPost("/{id:long}/quotes/review", (long id, ContactReason input, ClaimsPrincipal actor,
+            VisitQueries queries, CancellationToken ct) => queries.History(id, actor, input.Reason, ct));
         managers.Change<AddNote>("notes");
         supervisors.Change<TransferRequest>("transfer");
         supervisors.Change<CloseRequest>("close");

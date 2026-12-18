@@ -20,8 +20,9 @@ internal static class CalendarEndpoints
             service.Execute(null, input, http, ct));
 
         var requests = staff.MapGroup("/requests/{id:long}").RequireAuthorization(p => p.RequireRole(StaffSecurity.Manager));
-        requests.MapGet("/slots", (long id, DateOnly date, ClaimsPrincipal actor, CalendarQueries queries,
-            CancellationToken ct) => queries.Slots(id, date, actor, ct));
+        requests.MapGet("/slots", (long id, DateOnly date, string? purpose, int? quoteNumber, ClaimsPrincipal actor,
+            CalendarQueries queries, CancellationToken ct) =>
+            queries.Slots(id, date, purpose ?? "inspection", quoteNumber, actor, ct));
         requests.MapGet("/booking", (long id, ClaimsPrincipal actor, CalendarQueries queries, CancellationToken ct) =>
             queries.Booking(id, actor, ct));
         requests.Command<HoldSlot>("holds");
@@ -30,8 +31,14 @@ internal static class CalendarEndpoints
         requests.Command<CancelVisit>("visits/cancel");
         requests.Command<CheckAttendance>("visits/attendance");
         requests.Command<ReminderCall>("visits/reminders");
-        staff.MapGroup("/requests/{id:long}").RequireAuthorization(p => p.RequireRole(nameof(Infinity.Domain.StaffRole.Master)))
-            .Command<VisitFact>("visits/facts");
+        var master = staff.MapGroup("/requests/{id:long}")
+            .RequireAuthorization(p => p.RequireRole(nameof(Infinity.Domain.StaffRole.Master)));
+        master.Command<VisitFact>("visits/facts");
+        master.Command<StartVisit>("visits/start");
+        master.Command<RecordInspection>("inspections");
+        master.Command<WorkControl>("visits/control");
+        master.MapGet("/visits/{visitId:guid}", (long id, Guid visitId, ClaimsPrincipal actor, VisitQueries queries,
+            CancellationToken ct) => queries.Technical(id, visitId, actor, ct));
     }
 
     private static void Command<T>(this RouteGroupBuilder group, string path) where T : class, IBookingCommand =>

@@ -8,28 +8,28 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Infinity.Tests;
 
-public class CalendarTests : StaffApiTest
+public abstract class CalendarApiTest : StaffApiTest
 {
-    private sealed class Clock : TimeProvider
+    protected sealed class Clock : TimeProvider
     {
         public DateTimeOffset Now { get; set; } =
             DateTimeOffset.FromUnixTimeSeconds((DateTimeOffset.UtcNow.ToUnixTimeSeconds() / 3600 + 1) * 3600);
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
-    private readonly Clock clock = new();
-    private const string Phone = "+79000000042";
-    private const string Calendar = Staff + "/calendar";
-    private static string Path(long id) => $"{Staff}/requests/{id}";
-    private static string Day(DateTimeOffset date) => date.ToString("yyyy-MM-dd");
-    private HttpClient manager = null!;
-    private HttpClient director = null!;
-    private Guid master;
+    protected readonly Clock clock = new();
+    protected const string Phone = "+79000000042";
+    protected const string Calendar = Staff + "/calendar";
+    protected static string Path(long id) => $"{Staff}/requests/{id}";
+    protected static string Day(DateTimeOffset date) => date.ToString("yyyy-MM-dd");
+    protected HttpClient manager = null!;
+    protected HttpClient director = null!;
+    protected Guid master;
 
     protected override void Configure(IWebHostBuilder builder) =>
         builder.ConfigureServices(s => s.AddSingleton<TimeProvider>(clock));
 
-    private async Task Setup()
+    protected async Task Setup()
     {
         await Seed("manager", StaffRole.Manager);
         await Seed("director", StaffRole.Director);
@@ -38,14 +38,14 @@ public class CalendarTests : StaffApiTest
         manager = await SignedIn("manager");
     }
 
-    private static async Task<HttpResponseMessage> Post(HttpClient http, string path, object input, string? key = null)
+    protected static async Task<HttpResponseMessage> Post(HttpClient http, string path, object input, string? key = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(input) };
         request.Headers.Add("Idempotency-Key", key ?? Guid.NewGuid().ToString());
         return await http.SendAsync(request);
     }
 
-    private static async Task<JsonElement> Success(Task<HttpResponseMessage> pending)
+    protected static async Task<JsonElement> Success(Task<HttpResponseMessage> pending)
     {
         using var response = await pending;
         var text = await response.Content.ReadAsStringAsync();
@@ -53,7 +53,7 @@ public class CalendarTests : StaffApiTest
         return JsonSerializer.Deserialize<JsonElement>(text);
     }
 
-    private async Task<long> Request()
+    protected async Task<long> Request()
     {
         client.DefaultRequestHeaders.Remove("Idempotency-Key");
         client.DefaultRequestHeaders.Add("Idempotency-Key", Guid.NewGuid().ToString());
@@ -64,23 +64,26 @@ public class CalendarTests : StaffApiTest
         return id;
     }
 
-    private async Task<Guid> Shift(DateTimeOffset start, string bay = "P1", Guid? employee = null,
-        string? equipment = null, int setup = 0, int cleanup = 0)
+    protected async Task<Guid> Shift(DateTimeOffset start, string bay = "P1", Guid? employee = null,
+        string? equipment = null, int setup = 0, int cleanup = 0, string purpose = "inspection")
     {
         var shift = await Success(Post(director, Calendar + "/shifts", new
         {
             masterId = employee ?? master, bay, equipment, startsAt = start, endsAt = start.AddHours(3),
-            durationMinutes = 30, stepMinutes = 15, setupMinutes = setup, cleanupMinutes = cleanup
+            purpose, durationMinutes = 30, stepMinutes = 15, setupMinutes = setup, cleanupMinutes = cleanup
         }));
         return shift.GetProperty("shiftId").GetGuid();
     }
 
-    private Task<HttpResponseMessage> Book(long id, Guid shift, DateTimeOffset start, string? key = null) =>
+    protected Task<HttpResponseMessage> Book(long id, Guid shift, DateTimeOffset start, string? key = null) =>
         Post(manager, Path(id) + "/visits", new
         {
             version = 2, shiftId = shift, startsAt = start, phone = Phone, clientConfirmed = true
         }, key);
+}
 
+public class CalendarTests : CalendarApiTest
+{
     [Fact]
     public async Task CapacityChecksEveryResourceAndBuffersUnderConcurrency()
     {
@@ -279,7 +282,8 @@ public class CalendarTests : StaffApiTest
             absenceChecked = true, callResult = "no_answer" };
         Assert.Equal(HttpStatusCode.Conflict, (await Post(manager, Path(id) + "/visits/attendance", check)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Book(next, shift, start.AddMinutes(75))).StatusCode);
-        await Success(Post(assigned, facts, arrival with { version = 4, visitVersion = 2, fact = "released" }));
+        await Success(Post(assigned, facts, new { version = 4, visitId, visitVersion = 2, fact = "released",
+            confirmed = true, recipientChecked = true, abortReason = "no_authority" }));
         await Success(Book(next, shift, start.AddMinutes(75)));
     }
 

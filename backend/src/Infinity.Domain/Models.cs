@@ -64,6 +64,7 @@ public sealed class ContactTask
 
 public sealed class RequestEvent
 {
+    public int? QuoteNumber { get; init; }
     public Guid? ActorId { get; init; }
     public int? Version { get; init; }
     public string? ResultStatus { get; init; }

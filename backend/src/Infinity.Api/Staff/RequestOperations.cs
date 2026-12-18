@@ -9,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infinity.Api.Staff;
 
-internal sealed class RequestOperations(StudioDb db, AccessLog log, TimeProvider clock)
+internal sealed class RequestOperations(StudioDb db, AccessLog log, TimeProvider clock, QuoteOperations quotes,
+    CalendarOperations calendar)
 {
     public async Task<IResult> Execute(long id, IRequestChange command, HttpContext http, CancellationToken ct)
     {
@@ -26,6 +27,7 @@ internal sealed class RequestOperations(StudioDb db, AccessLog log, TimeProvider
         var primaryId = (command as CloseRequest)?.DuplicateOfId ?? id;
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (command is IQuoteChange) await db.LockCalendar(ct);
         // Lock both records in the same order for concurrent duplicate decisions.
         var locked = await db.Requests.FromSql($"""
             SELECT * FROM "Requests" WHERE "Id" IN ({id}, {primaryId})
@@ -65,15 +67,25 @@ internal sealed class RequestOperations(StudioDb db, AccessLog log, TimeProvider
         if (command is CloseRequest or RecordCall { CloseAs: not null } &&
             await db.HasBooking(id, now, ct))
             return await Reject(409, "ACTIVE_BOOKING");
+        if (command is CloseRequest or RecordCall { CloseAs: not null } &&
+            await db.HasQuote(id, now, ct))
+            return await Reject(409, "ACTIVE_QUOTE");
         var before = Snapshot(request);
         string? reason = null;
         string? outcome = null;
         RequestNote? note = null;
         DateTimeOffset? next = null;
         Guid? recipient = null;
+        int? quoteNumber = null;
 
         switch (command)
         {
+            case IQuoteChange change:
+                var result = await quotes.Apply(request, change, employee, now, calendar, ct);
+                if (result.Error != null) return await Reject(result.Status, result.Error);
+                quoteNumber = result.Quote!.Number;
+                outcome = result.Quote.Status;
+                break;
             case AddNote input:
                 if (string.IsNullOrWhiteSpace(input.Text) || input.Text.Length > 2000 || input.Text.Contains('\0'))
                     return await Reject(422, "INVALID_NOTE");
@@ -130,7 +142,7 @@ internal sealed class RequestOperations(StudioDb db, AccessLog log, TimeProvider
 
             case CloseRequest input:
                 if (!input.Confirmed) return await Reject(422, "CONFIRMATION_REQUIRED");
-                if (input.Outcome is not ("consultation" or "declined" or "withdrawn" or "no_contact" or "duplicate") ||
+                if (input.Outcome is not ("consultation" or "declined" or "withdrawn" or "no_contact" or "duplicate" or "completed") ||
                     (input.Outcome == "duplicate") != input.DuplicateOfId.HasValue)
                     return await Reject(422, "INVALID_OUTCOME");
                 if (director ? input.Outcome is not ("duplicate" or "no_contact" or "withdrawn")
@@ -140,6 +152,9 @@ internal sealed class RequestOperations(StudioDb db, AccessLog log, TimeProvider
                     return await Reject(409, "ANSWER_REQUIRED");
                 if (input.Outcome == "no_contact" && task.NextAttemptAt == null)
                     return await Reject(409, "FAILED_CALL_REQUIRED");
+                if (input.Outcome == "completed" && !await db.Quotes.AnyAsync(q =>
+                    q.RequestId == id && q.Status == "fulfilled", ct))
+                    return await Reject(409, "WORK_NOT_DELIVERED");
                 if (input.Outcome == "duplicate")
                 {
                     var primary = locked.SingleOrDefault(r => r.Id == primaryId);
@@ -161,7 +176,8 @@ internal sealed class RequestOperations(StudioDb db, AccessLog log, TimeProvider
         {
             RequestId = id, OccurredAt = now, ActorId = employee, Kind = action,
             Version = request.Version, ResultStatus = request.Status, KeyHash = key, PayloadHash = payload,
-            Outcome = outcome, Reason = reason, NextContactAt = next, Note = note, RecipientId = recipient
+            Outcome = outcome, Reason = reason, NextContactAt = next, Note = note, RecipientId = recipient,
+            QuoteNumber = quoteNumber
         };
         db.Events.Add(entry);
         log.Add(actor, action, true, id.ToString(), reason ?? outcome, before, Snapshot(request));
@@ -174,5 +190,6 @@ internal sealed class RequestOperations(StudioDb db, AccessLog log, TimeProvider
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static IResult Error(int status, string code) => Results.Json(new Failure(code), statusCode: status);
     private static IResult Receipt(RequestEvent e) =>
-        Results.Ok(new { e.RequestId, e.Version, status = e.ResultStatus, e.OccurredAt });
+        e.QuoteNumber == null ? Results.Ok(new { e.RequestId, e.Version, status = e.ResultStatus, e.OccurredAt })
+            : Results.Ok(new { e.RequestId, e.Version, e.QuoteNumber, status = e.Outcome, e.OccurredAt });
 }

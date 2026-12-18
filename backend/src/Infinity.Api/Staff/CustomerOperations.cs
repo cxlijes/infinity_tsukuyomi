@@ -31,6 +31,7 @@ internal sealed class CustomerOperations(StudioDb db, AccessLog log, TimeProvide
 
         // Take locks in the same order even when two managers link in opposite directions.
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        if (input is EditVehicle) await db.LockCalendar(ct);
         var requests = await db.Requests.FromSql($"""
             SELECT * FROM "Requests" WHERE "Id" IN ({id}, {sourceId}) AND "GroupCode" = {group}
             ORDER BY "Id" FOR UPDATE
@@ -68,6 +69,9 @@ internal sealed class CustomerOperations(StudioDb db, AccessLog log, TimeProvide
              input is AddVehicle or LinkVehicle or SelectVehicle or EditVehicle or EndVehicleLink)) &&
             await db.HasBooking(id, now, ct))
             return await Reject(409, "ACTIVE_BOOKING");
+        if (input is LinkCustomer or AddVehicle or LinkVehicle or SelectVehicle or EditVehicle or EndVehicleLink &&
+            await db.HasQuote(id, now, ct))
+            return await Reject(409, "ACTIVE_QUOTE");
         var customers = await db.Customers.FromSql($"""
             SELECT * FROM "Customers" WHERE "Id" IN ({request.CustomerId}, {source.CustomerId})
             ORDER BY "Id" FOR UPDATE
@@ -175,6 +179,13 @@ internal sealed class CustomerOperations(StudioDb db, AccessLog log, TimeProvide
 
             case EditVehicle edit:
                 if (await ActiveLink(customer.Id, edit.VehicleId, ct) == null) return await Reject(404, "NOT_FOUND");
+                // Other owners may have a pending inspection or accepted terms for this shared car.
+                if (await db.Requests.AnyAsync(r => r.VehicleId == edit.VehicleId && r.Id != id &&
+                    (db.Quotes.Any(q => q.RequestId == r.Id && (q.Status == "accepted" ||
+                        q.Status == "offered" && q.ValidUntil > now)) ||
+                     db.Plans.Any(p => p.RequestId == r.Id && (p.Status == "confirmed" || p.Status == "arrived" ||
+                        p.Status == "held" && p.ExpiresAt > now))), ct))
+                    return await Reject(409, "VEHICLE_IN_USE");
                 if (!ValidVehicle(edit.Model, edit.Year, edit.DistinguishingFeatures, now) ||
                     edit.Reason is not ("correction" or "customer_request"))
                     return await Reject(422, "INVALID_VEHICLE");

@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Infinity.Api;
@@ -12,6 +11,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddStaffSecurity();
 builder.Services.AddScoped<CustomerOperations>();
 builder.Services.AddScoped<RequestOperations>();
+builder.Services.AddScoped<QuoteOperations>();
+builder.Services.AddScoped<VisitQueries>();
 builder.Services.AddScoped<RequestQueries>();
 builder.Services.AddSingleton(sp =>
 {
@@ -96,12 +97,8 @@ app.MapGet("/health", async (StudioDb db, CancellationToken ct) =>
 var api = app.MapGroup("/api/v1");
 api.MapGet("/catalog", async (HttpContext http, WebSession session, IRequestStore store, CancellationToken ct) =>
 {
-    var services = (await store.Catalog(ct)).Select(s => new
-    {
-        s.Id, s.Name, s.Available,
-        variants = s.Variants.Select(v => new { v.Id, v.Name, v.Available })
-    }).ToArray();
-    var revision = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(services)));
+    var services = StudioEndpoints.Services(await store.Catalog(ct));
+    var revision = StudioEndpoints.Revision(services);
     session.Ensure(http);
     return Results.Ok(new { revision, services });
 });

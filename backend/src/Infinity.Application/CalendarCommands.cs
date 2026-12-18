@@ -4,20 +4,23 @@ using Infinity.Domain;
 namespace Infinity.Application;
 
 public record PublishShift(Guid MasterId, string? Bay, string? Equipment, string? StartsAt, string? EndsAt,
-    int DurationMinutes, int StepMinutes, int SetupMinutes, int CleanupMinutes);
+    int DurationMinutes, int StepMinutes, int SetupMinutes, int CleanupMinutes, string Purpose = "inspection");
 public record BlockResource(string? Kind, string? Resource, string? StartsAt, string? EndsAt, string? Reason);
 
 public interface IBookingCommand { int Version { get; } }
 
-public record HoldSlot(int Version, Guid ShiftId, string? StartsAt, Guid? VisitId, int? VisitVersion) : IBookingCommand;
+public record HoldSlot(int Version, Guid ShiftId, string? StartsAt, Guid? VisitId, int? VisitVersion,
+    int? QuoteNumber = null, bool ResourcesChecked = false) : IBookingCommand;
 public record ReleaseSlot(int Version, Guid HoldId) : IBookingCommand;
 public record ReminderCall(int Version, Guid PlanId, int HoursBefore, string? CallResult) : IBookingCommand;
 public record ConfirmSlot(int Version, Guid? HoldId, Guid? ShiftId, string? StartsAt,
-    string? Phone, bool ClientConfirmed, Guid? VisitId, int? VisitVersion) : IBookingCommand;
+    string? Phone, bool ClientConfirmed, Guid? VisitId, int? VisitVersion,
+    int? QuoteNumber = null, bool ResourcesChecked = false) : IBookingCommand;
 public record CancelVisit(int Version, Guid VisitId, int VisitVersion, string? Reason, bool Confirmed) : IBookingCommand;
 public record CheckAttendance(int Version, Guid VisitId, int VisitVersion,
     string? Decision, string? CallResult, bool AbsenceChecked, string? NextCheckAt) : IBookingCommand;
-public record VisitFact(int Version, Guid VisitId, int VisitVersion, string? Fact, bool Confirmed) : IBookingCommand;
+public record VisitFact(int Version, Guid VisitId, int VisitVersion, string? Fact, bool Confirmed,
+    bool RecipientChecked = false, string? AbortReason = null) : IMasterCommand;
 
 public sealed class StudioTime
 {

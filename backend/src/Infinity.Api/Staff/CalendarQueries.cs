@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infinity.Api.Staff;
 
-internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTime studio, AccessLog log)
+internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTime studio, AccessLog log, QuoteOperations quotes)
 {
     internal IQueryable<InspectionShift> EnabledShifts() =>
         from shift in db.Shifts
@@ -54,14 +54,18 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
         return (midnight.AddDays(-1), midnight.AddDays(2));
     }
 
-    internal async Task<IResult> Slots(long id, DateOnly date, ClaimsPrincipal actor, CancellationToken ct)
+    internal async Task<IResult> Slots(long id, DateOnly date, string purpose, int? quoteNumber,
+        ClaimsPrincipal actor, CancellationToken ct)
     {
         if (studio.Zone == null) return NotConfigured();
         if (date.Year is < 2000 or >= 9999) return Results.BadRequest(new Failure("INVALID_DATE"));
+        if (purpose is not ("work" or "inspection") || purpose == "inspection" && quoteNumber != null)
+            return Results.BadRequest(new Failure("INVALID_PURPOSE"));
         var request = await Own(id, actor).Select(r => new
         {
-            r.GroupCode, r.Status, r.Version,
-            available = r.ServiceId == null || db.Services.Any(s => s.Id == r.ServiceId && s.Available)
+            row = r, r.GroupCode, r.Status, r.Version,
+            available = r.ServiceId == null || db.Services.Any(s => s.Id == r.ServiceId && s.Available &&
+                !s.Variants.Any(v => r.VariantIds.Contains(v.Id) && !v.Available))
         }).SingleOrDefaultAsync(ct);
         if (request == null) return await Missing(id, actor, ct);
         if (request.Status != "in_progress" || !request.available)
@@ -72,13 +76,29 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
             (p.Status == "confirmed" || p.Status == "arrived"), ct);
         if (original != null && !original.CanChange(now))
             return Results.Conflict(new Failure("VISIT_STARTED"));
+        var approved = purpose == "work" ? await db.Quotes.AsNoTracking().SingleOrDefaultAsync(q =>
+            q.RequestId == id && q.Status == "accepted", ct) : null;
+        if (purpose == "work" && (approved == null || approved.ReportId != await quotes.CurrentReport(request.row, ct)))
+            return Results.Conflict(new Failure("WORK_NOT_AUTHORIZED"));
+        if (original != null && original.QuoteNumber != approved?.Number)
+            return Results.Conflict(new Failure("PURPOSE_CONFLICT"));
+        if (quoteNumber != null && quoteNumber != approved?.Number)
+        {
+            if (original?.QuoteNumber == null) return Results.Conflict(new Failure("NO_WORK_VISIT"));
+            approved = await db.Quotes.AsNoTracking().SingleOrDefaultAsync(q => q.RequestId == id &&
+                q.Number == quoteNumber && q.Status == "offered" && q.BaseNumber == original.QuoteNumber &&
+                q.ValidUntil > now, ct);
+            if (approved == null || approved.ReportId != await quotes.CurrentReport(request.row, ct))
+                return Results.Conflict(new Failure("NOT_OFFERED"));
+        }
         var (lower, until) = Bounds(date);
         var shifts = await EnabledShifts().AsNoTracking()
-            .Where(s => s.GroupCode == request.GroupCode && s.EndsAt > lower && s.StartsAt < until)
+            .Where(s => s.GroupCode == request.GroupCode && s.Purpose == purpose && s.EndsAt > lower && s.StartsAt < until)
             .ToArrayAsync(ct);
         var capacity = await Load(lower, until, now, ct);
         var slots = shifts.SelectMany(s => s.Slots())
             .Where(s => DateOnly.FromDateTime(studio.Local(s.Start).DateTime) == date &&
+                (approved == null || (s.End <= approved.FinishBy && s.Shift.DurationMinutes >= approved.DurationMinutes)) &&
                 !(s.Shift.Id == original?.ShiftId && s.Start == original.StartsAt) &&
                 capacity.CanBook(s, now, original?.Id))
             .OrderBy(s => s.Start).ThenBy(s => s.Shift.Id)
@@ -87,7 +107,7 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
                 shiftId = s.Shift.Id, s.Shift.MasterId, s.Shift.Bay, s.Shift.Equipment,
                 startsAt = studio.Local(s.Start), endsAt = studio.Local(s.End)
             }).ToArray();
-        return Results.Ok(new { zone = studio.Zone, purpose = "inspection", request.Version,
+        return Results.Ok(new { zone = studio.Zone, purpose, quoteNumber = approved?.Number, request.Version,
             visitId = original?.VisitId, visitVersion = original?.VisitVersion, slots });
     }
 
@@ -130,7 +150,8 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
         var groupCode = actor.FindFirstValue("group");
         var own = from plan in db.Plans
                   join r in db.Requests on plan.RequestId equals r.Id
-                  where r.GroupCode == groupCode && r.AssignedManagerId == employee && plan.Status == "confirmed"
+                  where r.GroupCode == groupCode && r.AssignedManagerId == employee &&
+                      (plan.Status == "confirmed" || plan.Status == "arrived" && plan.AtRisk)
                   select new { planId = plan.Id, plan.RequestId, r.Version, plan.VisitId, plan.VisitVersion,
                       plan.StartsAt, plan.NextCheckAt, plan.AtRisk };
         var calls = await (from reminder in DueCalls(now)
@@ -177,7 +198,7 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
             zone = studio.Zone,
             shifts = shifts.Where(s => OnDate(s.StartsAt, s.EndsAt)).Select(s => new
             {
-                s.Id, s.GroupCode, s.MasterId, s.Bay, s.Equipment, startsAt = studio.Local(s.StartsAt),
+                s.Id, s.GroupCode, s.MasterId, s.Bay, s.Equipment, s.Purpose, startsAt = studio.Local(s.StartsAt),
                 endsAt = studio.Local(s.EndsAt), s.DurationMinutes, s.StepMinutes, s.SetupMinutes, s.CleanupMinutes
             }),
             blocks = blocks.Where(b => OnDate(b.StartsAt, b.EndsAt) &&
@@ -190,6 +211,7 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
     private object Describe(InspectionPlan p, DateTimeOffset now) => new
     {
         planId = p.Id, p.RequestId, p.VisitId, p.VisitVersion, p.ReplacesId, p.ShiftId,
+        p.Shift.Purpose, p.QuoteNumber, p.AbortReason, p.AdmittedAt,
         p.Shift.MasterId, p.Shift.Bay, p.Shift.Equipment, p.AtRisk, p.ExpiresAt,
         startsAt = studio.Local(p.StartsAt), endsAt = studio.Local(p.EndsAt),
         p.ArrivedAt, p.FinishedAt, p.NextCheckAt, p.AwaitingResolution, p.BusyUntil,
