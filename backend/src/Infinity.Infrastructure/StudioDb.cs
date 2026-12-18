@@ -13,6 +13,11 @@ public sealed class StudioDb(DbContextOptions<StudioDb> options) : IdentityUserC
     public DbSet<StudioRequest> Requests => Set<StudioRequest>();
     public DbSet<Submission> Submissions => Set<Submission>();
     public DbSet<ContactTask> ContactTasks => Set<ContactTask>();
+    public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<CustomerContact> CustomerContacts => Set<CustomerContact>();
+    public DbSet<Vehicle> Vehicles => Set<Vehicle>();
+    public DbSet<CustomerVehicle> CustomerVehicles => Set<CustomerVehicle>();
+    public DbSet<CustomerCommand> CustomerCommands => Set<CustomerCommand>();
     public DbSet<RequestEvent> Events => Set<RequestEvent>();
 
     protected override void OnModelCreating(ModelBuilder model)
@@ -31,9 +36,34 @@ public sealed class StudioDb(DbContextOptions<StudioDb> options) : IdentityUserC
         request.HasOne<StaffUser>().WithMany().HasForeignKey(r => r.AssignedManagerId).OnDelete(DeleteBehavior.Restrict);
         request.HasOne<Service>().WithMany().HasForeignKey(r => r.ServiceId).OnDelete(DeleteBehavior.Restrict);
         request.HasOne(r => r.Submission).WithOne().HasForeignKey<Submission>(s => s.RequestId);
-        request.HasOne(r => r.FirstContact).WithOne().HasForeignKey<ContactTask>(t => t.RequestId);
+        request.HasMany(r => r.Tasks).WithOne().HasForeignKey(t => t.RequestId);
+        request.HasOne<StudioRequest>().WithMany().HasForeignKey(r => r.DuplicateOfId).OnDelete(DeleteBehavior.Restrict);
+        request.HasIndex(r => new { r.GroupCode, r.Status, r.AssignedManagerId });
+        var tasks = model.Entity<ContactTask>();
+        tasks.HasIndex(t => t.RequestId, "UX_OpenTask").IsUnique().HasFilter("\"Status\" = 'open'");
+        tasks.HasIndex(t => t.RequestId, "UX_FirstTask").IsUnique().HasFilter("\"Kind\" = 'first_contact'");
+        tasks.HasIndex(t => t.DueAt).HasFilter("\"Status\" = 'open'");
+        model.Entity<RequestEvent>().HasIndex(e => e.KeyHash).IsUnique().HasFilter("\"KeyHash\" IS NOT NULL");
+        model.Entity<RequestNote>().HasKey(n => n.EventId);
+        model.Entity<RequestEvent>().HasOne(e => e.Note).WithOne().HasForeignKey<RequestNote>(n => n.EventId);
         request.HasMany(r => r.Events).WithOne().HasForeignKey(e => e.RequestId);
         request.Property(r => r.Version).IsConcurrencyToken();
+        request.HasOne(r => r.Customer).WithMany().HasForeignKey(r => r.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        request.HasOne<Vehicle>().WithMany().HasForeignKey(r => r.VehicleId).OnDelete(DeleteBehavior.Restrict);
+        request.HasMany(r => r.Contacts).WithOne().HasForeignKey(c => c.RequestId).OnDelete(DeleteBehavior.Restrict);
+        model.Entity<ContactTask>().HasOne<StaffUser>().WithMany().HasForeignKey(t => t.AssignedManagerId)
+            .OnDelete(DeleteBehavior.Restrict);
+        model.Entity<Customer>().Property(c => c.Version).IsConcurrencyToken();
+        model.Entity<Vehicle>().Property(v => v.Version).IsConcurrencyToken();
+        model.Entity<CustomerCommand>().HasKey(c => c.KeyHash);
+        var contact = model.Entity<CustomerContact>();
+        contact.HasOne<Customer>().WithMany().HasForeignKey(c => c.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        contact.HasIndex(c => c.RequestId).IsUnique().HasFilter("\"EndedAt\" IS NULL");
+        contact.HasIndex(c => c.Phone).HasFilter("\"EndedAt\" IS NULL");
+        var link = model.Entity<CustomerVehicle>();
+        link.HasOne<Customer>().WithMany().HasForeignKey(l => l.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        link.HasOne<Vehicle>().WithMany().HasForeignKey(l => l.VehicleId).OnDelete(DeleteBehavior.Restrict);
+        link.HasIndex(l => new { l.CustomerId, l.VehicleId }).IsUnique().HasFilter("\"EndedAt\" IS NULL");
 
         void Seed(int position, string id, string name, bool multiple, params (string Id, string Name)[] variants)
         {

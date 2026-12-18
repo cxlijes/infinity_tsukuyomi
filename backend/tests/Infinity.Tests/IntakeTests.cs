@@ -55,6 +55,8 @@ public class IntakeTests : ApiTest
         Assert.Equal(request.Id, (await db.ContactTasks.SingleAsync()).RequestId);
         Assert.Equal(request.Id, (await db.Events.SingleAsync()).RequestId);
         Assert.Equal(request.Id, (await db.Submissions.SingleAsync()).RequestId);
+        Assert.Equal(request.CustomerId, (await db.Customers.SingleAsync()).Id);
+        Assert.Equal(request.CustomerId, (await db.CustomerContacts.SingleAsync()).CustomerId);
     }
 
     [Fact]
@@ -112,6 +114,8 @@ public class IntakeTests : ApiTest
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(Get)).StatusCode);
         Assert.Empty(await db.Requests.ToListAsync());
         Assert.Empty(await db.Events.ToListAsync());
+        Assert.Empty(await db.Customers.ToListAsync());
+        Assert.Empty(await db.CustomerContacts.ToListAsync());
         await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "ContactTasks" DROP CONSTRAINT reject_task""");
         Assert.Equal(HttpStatusCode.Created, (await client.PostAsJsonAsync(Post, Valid)).StatusCode);
         Assert.Single(await db.Requests.ToListAsync());

@@ -30,12 +30,21 @@ namespace Infinity.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<Guid?>("AssignedManagerId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<long>("RequestId")
                         .HasColumnType("bigint");
@@ -46,10 +55,112 @@ namespace Infinity.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("RequestId")
-                        .IsUnique();
+                    b.HasIndex("AssignedManagerId");
+
+                    b.HasIndex("DueAt")
+                        .HasFilter("\"Status\" = 'open'");
+
+                    b.HasIndex(new[] { "RequestId" }, "UX_FirstTask")
+                        .IsUnique()
+                        .HasFilter("\"Kind\" = 'first_contact'");
+
+                    b.HasIndex(new[] { "RequestId" }, "UX_OpenTask")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'open'");
 
                     b.ToTable("ContactTasks");
+                });
+
+            modelBuilder.Entity("Infinity.Domain.Customer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("RetiredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Customers");
+                });
+
+            modelBuilder.Entity("Infinity.Domain.CustomerContact", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long>("RequestId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("UnreachableAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("Phone")
+                        .HasFilter("\"EndedAt\" IS NULL");
+
+                    b.HasIndex("RequestId")
+                        .IsUnique()
+                        .HasFilter("\"EndedAt\" IS NULL");
+
+                    b.ToTable("CustomerContacts");
+                });
+
+            modelBuilder.Entity("Infinity.Domain.CustomerVehicle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("VehicleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VehicleId");
+
+                    b.HasIndex("CustomerId", "VehicleId")
+                        .IsUnique()
+                        .HasFilter("\"EndedAt\" IS NULL");
+
+                    b.ToTable("CustomerVehicles");
                 });
 
             modelBuilder.Entity("Infinity.Domain.RequestEvent", b =>
@@ -60,21 +171,66 @@ namespace Infinity.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
+                    b.Property<Guid?>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("KeyHash")
+                        .HasColumnType("text");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<DateTimeOffset?>("NextContactAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("OccurredAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Outcome")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PayloadHash")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("RecipientId")
+                        .HasColumnType("uuid");
 
                     b.Property<long>("RequestId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("ResultStatus")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("Version")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("KeyHash")
+                        .IsUnique()
+                        .HasFilter("\"KeyHash\" IS NOT NULL");
 
                     b.HasIndex("RequestId");
 
                     b.ToTable("Events");
+                });
+
+            modelBuilder.Entity("Infinity.Domain.RequestNote", b =>
+                {
+                    b.Property<long>("EventId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("EventId");
+
+                    b.ToTable("RequestNote");
                 });
 
             modelBuilder.Entity("Infinity.Domain.Service", b =>
@@ -164,12 +320,24 @@ namespace Infinity.Infrastructure.Migrations
                     b.Property<Guid?>("AssignedManagerId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CloseOutcome")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Comment")
                         .HasColumnType("text");
 
                     b.Property<string>("ConsentRevision")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long?>("DuplicateOfId")
+                        .HasColumnType("bigint");
 
                     b.Property<string>("GroupCode")
                         .IsRequired()
@@ -210,6 +378,9 @@ namespace Infinity.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
+                    b.Property<Guid?>("VehicleId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("VehicleText")
                         .HasColumnType("text");
 
@@ -221,7 +392,15 @@ namespace Infinity.Infrastructure.Migrations
 
                     b.HasIndex("AssignedManagerId");
 
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("DuplicateOfId");
+
                     b.HasIndex("ServiceId");
+
+                    b.HasIndex("VehicleId");
+
+                    b.HasIndex("GroupCode", "Status", "AssignedManagerId");
 
                     b.ToTable("Requests");
                 });
@@ -434,6 +613,31 @@ namespace Infinity.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Infinity.Domain.Vehicle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("DistinguishingFeatures")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Vehicles");
+                });
+
             modelBuilder.Entity("Infinity.Infrastructure.AccessEvent", b =>
                 {
                     b.Property<long>("Id")
@@ -475,6 +679,32 @@ namespace Infinity.Infrastructure.Migrations
                     b.HasIndex("ActorId", "At");
 
                     b.ToTable("AccessEvents");
+                });
+
+            modelBuilder.Entity("Infinity.Infrastructure.CustomerCommand", b =>
+                {
+                    b.Property<string>("KeyHash")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<long>("RequestId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("RequestVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("VehicleId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("KeyHash");
+
+                    b.ToTable("CustomerCommands");
                 });
 
             modelBuilder.Entity("Infinity.Infrastructure.StaffSession", b =>
@@ -640,10 +870,45 @@ namespace Infinity.Infrastructure.Migrations
 
             modelBuilder.Entity("Infinity.Domain.ContactTask", b =>
                 {
+                    b.HasOne("Infinity.Infrastructure.StaffUser", null)
+                        .WithMany()
+                        .HasForeignKey("AssignedManagerId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Infinity.Domain.StudioRequest", null)
-                        .WithOne("FirstContact")
-                        .HasForeignKey("Infinity.Domain.ContactTask", "RequestId")
+                        .WithMany("Tasks")
+                        .HasForeignKey("RequestId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Infinity.Domain.CustomerContact", b =>
+                {
+                    b.HasOne("Infinity.Domain.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Infinity.Domain.StudioRequest", null)
+                        .WithMany("Contacts")
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Infinity.Domain.CustomerVehicle", b =>
+                {
+                    b.HasOne("Infinity.Domain.Customer", null)
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Infinity.Domain.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
@@ -656,6 +921,15 @@ namespace Infinity.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Infinity.Domain.RequestNote", b =>
+                {
+                    b.HasOne("Infinity.Domain.RequestEvent", null)
+                        .WithOne("Note")
+                        .HasForeignKey("Infinity.Domain.RequestNote", "EventId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Infinity.Domain.StudioRequest", b =>
                 {
                     b.HasOne("Infinity.Infrastructure.StaffUser", null)
@@ -663,10 +937,28 @@ namespace Infinity.Infrastructure.Migrations
                         .HasForeignKey("AssignedManagerId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Infinity.Domain.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Infinity.Domain.StudioRequest", null)
+                        .WithMany()
+                        .HasForeignKey("DuplicateOfId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Infinity.Domain.Service", null)
                         .WithMany()
                         .HasForeignKey("ServiceId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Infinity.Domain.Vehicle", null)
+                        .WithMany()
+                        .HasForeignKey("VehicleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Customer");
                 });
 
             modelBuilder.Entity("Infinity.Domain.Submission", b =>
@@ -723,6 +1015,11 @@ namespace Infinity.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Infinity.Domain.RequestEvent", b =>
+                {
+                    b.Navigation("Note");
+                });
+
             modelBuilder.Entity("Infinity.Domain.Service", b =>
                 {
                     b.Navigation("Variants");
@@ -730,13 +1027,14 @@ namespace Infinity.Infrastructure.Migrations
 
             modelBuilder.Entity("Infinity.Domain.StudioRequest", b =>
                 {
-                    b.Navigation("Events");
+                    b.Navigation("Contacts");
 
-                    b.Navigation("FirstContact")
-                        .IsRequired();
+                    b.Navigation("Events");
 
                     b.Navigation("Submission")
                         .IsRequired();
+
+                    b.Navigation("Tasks");
                 });
 #pragma warning restore 612, 618
         }

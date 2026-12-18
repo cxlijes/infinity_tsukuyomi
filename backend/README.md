@@ -1,6 +1,6 @@
 # Infinity Tsukuyomi · Серверный API
 
-[Вход сотрудников и права доступа](STAFF.md) · [Миграции](src/Infinity.Infrastructure/Migrations)
+[Вход сотрудников и права доступа](STAFF.md) · [Клиенты и автомобили](CUSTOMERS.md) · [Очередь и обработка заявок](REQUESTS.md) · [Миграции](src/Infinity.Infrastructure/Migrations)
 
 ASP.NET Core 10, EF Core и PostgreSQL 17. Команды выполняются из `backend` в PowerShell. Нужен .NET 10 SDK. Docker Compose нужен только для запуска локальной базы в контейнере.
 

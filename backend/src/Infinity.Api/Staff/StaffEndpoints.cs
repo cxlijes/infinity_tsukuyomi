@@ -16,6 +16,8 @@ internal static class StaffEndpoints
         var staff = app.MapGroup(StaffSecurity.Prefix).RequireAuthorization()
             .AddEndpointFilter(StaffSecurity.ValidateCsrf);
         var auth = staff.MapGroup("/auth");
+        staff.MapCustomers();
+        staff.MapRequests();
         auth.MapGet("/csrf", (HttpContext http, IAntiforgery csrf) =>
             Results.Ok(new { token = csrf.GetAndStoreTokens(http).RequestToken })).AllowAnonymous();
         auth.MapPost("/login", (Login input, StaffAccounts accounts, HttpContext http, CancellationToken ct) =>
@@ -61,8 +63,10 @@ internal static class StaffEndpoints
             return Results.UnprocessableEntity(new Failure("REASON_REQUIRED"));
         }
 
-        var request = await db.Requests.Where(r => r.Id == id)
-            .Select(r => new { r.GroupCode, r.AssignedManagerId, r.Phone }).SingleOrDefaultAsync(ct);
+        var request = await db.Requests.Where(r => r.Id == id && r.Contacts.Any(c =>
+                c.EndedAt == null && c.UnreachableAt == null))
+            .Select(r => new { r.GroupCode, r.AssignedManagerId,
+                Phone = r.Contacts.Single(c => c.EndedAt == null).Phone }).SingleOrDefaultAsync(ct);
         var access = request == null ? PhoneAccess.Denied :
             actor.IsInRole(StaffSecurity.Director) ? PhoneAccess.Full :
             actor.IsInRole(StaffSecurity.Manager) ? RequestAccess.ForManager(actor.EmployeeId(),

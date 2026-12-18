@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 using System.Security.Cryptography;
 using Infinity.Domain;
 
@@ -38,7 +37,7 @@ public interface IRequestStore
     Task<Submission?> Save(StudioRequest request, CancellationToken ct);
 }
 
-public sealed partial class Intake(IRequestStore store, IntakeOptions options, TimeProvider clock)
+public sealed class Intake(IRequestStore store, IntakeOptions options, TimeProvider clock)
 {
     public async Task<Outcome> Submit(string attempt, Draft draft, CancellationToken ct)
     {
@@ -50,8 +49,8 @@ public sealed partial class Intake(IRequestStore store, IntakeOptions options, T
             return new(503, new Failure("INTAKE_CLOSED"));
 
         var errors = new Dictionary<string, string[]>();
-        var phone = Separators().Replace(draft.Phone ?? "", "");
-        if (!Phone().IsMatch(phone)) errors["phone"] = ["INVALID_PHONE"];
+        var phone = PhoneNumber.Normalize(draft.Phone);
+        if (phone == null) errors["phone"] = ["INVALID_PHONE"];
         if (draft.Intent is not ("consultation" or "estimate" or "visit"))
             errors["intent"] = ["INVALID_INTENT"];
         if (draft.Consent is not { Accepted: true } || draft.Consent.Revision != options.ConsentRevision)
@@ -78,15 +77,17 @@ public sealed partial class Intake(IRequestStore store, IntakeOptions options, T
             AttemptHash = attempt, PayloadHash = hash, AcceptedAt = now,
             ServiceName = service?.Name, VariantNames = variants.Select(v => v.Name).ToArray()
         };
+        var customer = new Customer { Name = string.IsNullOrWhiteSpace(draft.Name) ? null : draft.Name.Trim() };
         var request = new StudioRequest
         {
             AcceptedAt = now, Intent = draft.Intent!, ConsentRevision = options.ConsentRevision,
-            Phone = phone.StartsWith('+') ? phone : "+7" + phone[1..],
+            Phone = phone!, Customer = customer,
+            Contacts = [new() { CustomerId = customer.Id, Phone = phone!, StartedAt = now }],
             ServiceId = service?.Id, VariantIds = ids, ProjectId = draft.ProjectId,
             VehicleText = draft.VehicleText?.Trim(), Comment = draft.Comment?.Trim(), Name = draft.Name?.Trim(),
             Submission = submission,
-            FirstContact = new() { DueAt = options.Schedule.Deadline(now) },
-            Events = [new() { Kind = "web_request_accepted", OccurredAt = now }]
+            Tasks = [new() { DueAt = options.Schedule.Deadline(now) }],
+            Events = [new() { Kind = "web_request_accepted", OccurredAt = now, Version = 1, ResultStatus = "new" }]
         };
         var winner = await store.Save(request, ct);
         return winner == null ? new(201, Receipt.From(submission)) : Replay(winner, hash);
@@ -95,10 +96,4 @@ public sealed partial class Intake(IRequestStore store, IntakeOptions options, T
     private static Outcome Replay(Submission previous, string hash) =>
         previous.PayloadHash == hash ? new(200, Receipt.From(previous)) :
             new(409, new Failure("IDEMPOTENCY_CONFLICT"));
-
-    [GeneratedRegex(@"[\s()-]")]
-    private static partial Regex Separators();
-
-    [GeneratedRegex(@"^(?:(?:\+?7|8)[0-9]{10}|\+[1-689][0-9]{7,14})$")]
-    private static partial Regex Phone();
 }

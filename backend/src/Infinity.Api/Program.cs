@@ -10,6 +10,9 @@ using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddStaffSecurity();
+builder.Services.AddScoped<CustomerOperations>();
+builder.Services.AddScoped<RequestOperations>();
+builder.Services.AddScoped<RequestQueries>();
 builder.Services.AddDbContext<StudioDb>(o => o.UseNpgsql(
     builder.Configuration.GetConnectionString("Studio") ??
     throw new InvalidOperationException("Set ConnectionStrings__Studio.")));
