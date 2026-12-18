@@ -13,6 +13,13 @@ builder.AddStaffSecurity();
 builder.Services.AddScoped<CustomerOperations>();
 builder.Services.AddScoped<RequestOperations>();
 builder.Services.AddScoped<RequestQueries>();
+builder.Services.AddSingleton(sp =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    return new StudioTime(config["Calendar:TimeZone"] ?? config["Intake:Schedule:TimeZone"]);
+});
+builder.Services.AddScoped<CalendarQueries>();
+builder.Services.AddScoped<CalendarOperations>();
 builder.Services.AddDbContext<StudioDb>(o => o.UseNpgsql(
     builder.Configuration.GetConnectionString("Studio") ??
     throw new InvalidOperationException("Set ConnectionStrings__Studio.")));

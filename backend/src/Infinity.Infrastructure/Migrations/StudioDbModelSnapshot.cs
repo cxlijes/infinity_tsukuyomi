@@ -163,6 +163,131 @@ namespace Infinity.Infrastructure.Migrations
                     b.ToTable("CustomerVehicles");
                 });
 
+            modelBuilder.Entity("Infinity.Domain.InspectionPlan", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ArrivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("AtRisk")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("BusyFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("BusyUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ConfirmedContactId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("NextCheckAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReplacesId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("RequestId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ShiftId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("VisitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("VisitVersion")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConfirmedContactId");
+
+                    b.HasIndex("ReplacesId");
+
+                    b.HasIndex("ShiftId");
+
+                    b.HasIndex("BusyFrom", "BusyUntil");
+
+                    b.HasIndex("VisitId", "VisitVersion")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "RequestId" }, "UX_CurrentInspection")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('confirmed', 'arrived')");
+
+                    b.ToTable("Plans");
+                });
+
+            modelBuilder.Entity("Infinity.Domain.InspectionShift", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Bay")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("CleanupMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DurationMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Equipment")
+                        .HasColumnType("text");
+
+                    b.Property<string>("GroupCode")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("MasterId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("SetupMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("StepMinutes")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MasterId");
+
+                    b.HasIndex("GroupCode", "StartsAt");
+
+                    b.ToTable("Shifts");
+                });
+
             modelBuilder.Entity("Infinity.Domain.RequestEvent", b =>
                 {
                     b.Property<long>("Id")
@@ -231,6 +356,37 @@ namespace Infinity.Infrastructure.Migrations
                     b.HasKey("EventId");
 
                     b.ToTable("RequestNote");
+                });
+
+            modelBuilder.Entity("Infinity.Domain.ResourceBlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Resource")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartsAt");
+
+                    b.ToTable("ResourceBlocks");
                 });
 
             modelBuilder.Entity("Infinity.Domain.Service", b =>
@@ -638,6 +794,31 @@ namespace Infinity.Infrastructure.Migrations
                     b.ToTable("Vehicles");
                 });
 
+            modelBuilder.Entity("Infinity.Domain.VisitReminder", b =>
+                {
+                    b.Property<Guid>("PlanId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("HoursBefore")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Cancelled")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("DueAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("PlanId", "HoursBefore");
+
+                    b.HasIndex("DueAt")
+                        .HasFilter("NOT \"Cancelled\"");
+
+                    b.ToTable("VisitReminders");
+                });
+
             modelBuilder.Entity("Infinity.Infrastructure.AccessEvent", b =>
                 {
                     b.Property<long>("Id")
@@ -679,6 +860,27 @@ namespace Infinity.Infrastructure.Migrations
                     b.HasIndex("ActorId", "At");
 
                     b.ToTable("AccessEvents");
+                });
+
+            modelBuilder.Entity("Infinity.Infrastructure.CalendarCommand", b =>
+                {
+                    b.Property<string>("KeyHash")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PayloadHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Response")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("KeyHash");
+
+                    b.ToTable("CalendarCommands");
                 });
 
             modelBuilder.Entity("Infinity.Infrastructure.CustomerCommand", b =>
@@ -912,6 +1114,42 @@ namespace Infinity.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Infinity.Domain.InspectionPlan", b =>
+                {
+                    b.HasOne("Infinity.Domain.CustomerContact", null)
+                        .WithMany()
+                        .HasForeignKey("ConfirmedContactId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Infinity.Domain.InspectionPlan", null)
+                        .WithMany()
+                        .HasForeignKey("ReplacesId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Infinity.Domain.StudioRequest", null)
+                        .WithMany()
+                        .HasForeignKey("RequestId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Infinity.Domain.InspectionShift", "Shift")
+                        .WithMany()
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Shift");
+                });
+
+            modelBuilder.Entity("Infinity.Domain.InspectionShift", b =>
+                {
+                    b.HasOne("Infinity.Infrastructure.StaffUser", null)
+                        .WithMany()
+                        .HasForeignKey("MasterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Infinity.Domain.RequestEvent", b =>
                 {
                     b.HasOne("Infinity.Domain.StudioRequest", null)
@@ -975,6 +1213,15 @@ namespace Infinity.Infrastructure.Migrations
                     b.HasOne("Infinity.Domain.Service", null)
                         .WithMany("Variants")
                         .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Infinity.Domain.VisitReminder", b =>
+                {
+                    b.HasOne("Infinity.Domain.InspectionPlan", null)
+                        .WithMany()
+                        .HasForeignKey("PlanId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -62,6 +62,9 @@ internal sealed class RequestOperations(StudioDb db, AccessLog log, TimeProvider
         // PostgreSQL timestamps retain microseconds. Match the replay on the very first response.
         var timestamp = clock.GetUtcNow();
         var now = timestamp.AddTicks(-(timestamp.Ticks % TimeSpan.TicksPerMicrosecond));
+        if (command is CloseRequest or RecordCall { CloseAs: not null } &&
+            await db.HasBooking(id, now, ct))
+            return await Reject(409, "ACTIVE_BOOKING");
         var before = Snapshot(request);
         string? reason = null;
         string? outcome = null;

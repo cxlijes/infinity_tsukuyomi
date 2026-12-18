@@ -19,10 +19,16 @@ public sealed class StudioDb(DbContextOptions<StudioDb> options) : IdentityUserC
     public DbSet<CustomerVehicle> CustomerVehicles => Set<CustomerVehicle>();
     public DbSet<CustomerCommand> CustomerCommands => Set<CustomerCommand>();
     public DbSet<RequestEvent> Events => Set<RequestEvent>();
+    public DbSet<InspectionShift> Shifts => Set<InspectionShift>();
+    public DbSet<InspectionPlan> Plans => Set<InspectionPlan>();
+    public DbSet<ResourceBlock> ResourceBlocks => Set<ResourceBlock>();
+    public DbSet<VisitReminder> VisitReminders => Set<VisitReminder>();
+    public DbSet<CalendarCommand> CalendarCommands => Set<CalendarCommand>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
+        model.ConfigureCalendar();
         model.Entity<StaffUser>().Property(u => u.Role).HasConversion<string>();
         model.Entity<StaffSession>().HasOne<StaffUser>().WithMany().HasForeignKey(s => s.UserId);
         model.Entity<StaffSession>().HasIndex(s => s.ExpiresAt);

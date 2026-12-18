@@ -17,6 +17,8 @@ public abstract class ApiTest : IAsyncLifetime
     protected HttpClient client = null!;
     private string connection = null!;
 
+    protected virtual void Configure(IWebHostBuilder builder) { }
+
     protected WebApplicationFactory<Program> Factory(bool open) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
@@ -28,6 +30,7 @@ public abstract class ApiTest : IAsyncLifetime
             b.UseSetting("Intake:Schedule:Days:0", "Monday");
             b.UseSetting("Intake:Schedule:Opens", "09:00");
             b.UseSetting("Intake:Schedule:Closes", "18:00");
+            Configure(b);
         });
 
     public async Task InitializeAsync()

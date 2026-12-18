@@ -64,6 +64,10 @@ internal sealed class CustomerOperations(StudioDb db, AccessLog log, TimeProvide
             return await Reject(409, "REQUEST_NOT_ACTIVE");
 
         var now = clock.GetUtcNow();
+        if ((input is LinkCustomer || (request.VehicleId != null &&
+             input is AddVehicle or LinkVehicle or SelectVehicle or EditVehicle or EndVehicleLink)) &&
+            await db.HasBooking(id, now, ct))
+            return await Reject(409, "ACTIVE_BOOKING");
         var customers = await db.Customers.FromSql($"""
             SELECT * FROM "Customers" WHERE "Id" IN ({request.CustomerId}, {source.CustomerId})
             ORDER BY "Id" FOR UPDATE

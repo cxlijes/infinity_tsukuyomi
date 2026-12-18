@@ -115,9 +115,11 @@ internal sealed partial class StaffAccounts(StudioDb db, UserManager<StaffUser> 
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         if (!await CanAdminister(actor, ct)) return Results.Forbid();
+        await db.LockCalendar(ct);
         var user = await LockUser(id, ct);
         if (user == null) return Results.NotFound(new Failure("NOT_FOUND"));
         var before = State(user);
+        var wasMaster = user.Role == StaffRole.Master;
         user.Role = role;
         user.GroupCode = input.GroupCode!;
         user.Enabled = input.Enabled.Value;
@@ -126,6 +128,14 @@ internal sealed partial class StaffAccounts(StudioDb db, UserManager<StaffUser> 
             var result = await users.UpdateAsync(user);
             if (!result.Succeeded) return IdentityFailure(result);
             await Revoke(id, ct);
+            if (wasMaster)
+            {
+                var appointments = db.Plans.Where(p => p.Shift.MasterId == id);
+                await appointments.Where(p => p.Status == "held")
+                    .ExecuteUpdateAsync(q => q.SetProperty(p => p.Status, "released"), ct);
+                await appointments.Where(p => p.Status == "confirmed" || p.Status == "arrived")
+                    .ExecuteUpdateAsync(q => q.SetProperty(p => p.AtRisk, true), ct);
+            }
             log.Add(actor, "employee_access", true, id.ToString(), before: before, after: State(user));
             await db.SaveChangesAsync(ct);
         }
