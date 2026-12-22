@@ -2,9 +2,10 @@
 
 ## Первый запуск
 
-Выполните [настройку базы](README.md) и примените миграции из каталога `backend`. При обновлении существующие заявки попадают в группу `main` без назначенного менеджера.
+Задайте строку подключения к PostgreSQL в `ConnectionStrings__Studio`. Из каталога `backend` восстановите инструменты, примените миграции и создайте учётную запись руководителя. При обновлении существующие заявки попадают в группу `main` без назначенного менеджера.
 
 ```powershell
+dotnet tool restore
 dotnet ef database update --project src/Infinity.Infrastructure --startup-project src/Infinity.Api
 dotnet run --project src/Infinity.Api -- --bootstrap-director
 dotnet run --project src/Infinity.Api
