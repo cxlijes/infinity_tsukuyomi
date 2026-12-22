@@ -37,7 +37,7 @@ internal static class CustomerEndpoints
         if (phone == null) return Results.UnprocessableEntity(new Failure("INVALID_PHONE"));
         var group = actor.FindFirstValue("group");
         var manager = actor.EmployeeId();
-        var rows = await db.Requests.Where(r => r.GroupCode == group &&
+        var rows = await db.Requests.Where(r => r.GroupCode == group && r.ConsentWithdrawnAt == null &&
                 (r.AssignedManagerId == null || r.AssignedManagerId == manager) &&
                 r.Contacts.Any(c => c.EndedAt == null && c.UnreachableAt == null && c.Phone == phone))
             .OrderByDescending(r => r.Id).Take(20)
@@ -53,7 +53,7 @@ internal static class CustomerEndpoints
     {
         var group = actor.FindFirstValue("group");
         var manager = actor.EmployeeId();
-        var card = await db.Requests.AsNoTracking().Where(r => r.Id == id && r.GroupCode == group &&
+        var card = await db.Requests.AsNoTracking().Where(r => r.Id == id && r.GroupCode == group && r.ConsentWithdrawnAt == null &&
                 r.AssignedManagerId == manager && r.Customer.RetiredAt == null)
             .Select(r => new
             {

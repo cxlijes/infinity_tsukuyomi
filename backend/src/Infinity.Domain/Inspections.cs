@@ -14,6 +14,7 @@ public sealed class Inspection
 // A correction is another snapshot, so an issued quote always retains its exact basis.
 public sealed class InspectionReport
 {
+    public int? PreservesQuoteNumber { get; init; }
     public Guid Id { get; init; } = Guid.NewGuid();
     public required Guid PlanId { get; init; }
     public required int Revision { get; init; }

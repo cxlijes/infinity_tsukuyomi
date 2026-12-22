@@ -27,7 +27,7 @@ internal sealed class RequestOperations(StudioDb db, AccessLog log, TimeProvider
         var primaryId = (command as CloseRequest)?.DuplicateOfId ?? id;
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        if (command is IQuoteChange) await db.LockCalendar(ct);
+        if (command is IQuoteChange or TransferRequest or RecordCall) await db.LockCalendar(ct);
         // Lock both records in the same order for concurrent duplicate decisions.
         var locked = await db.Requests.FromSql($"""
             SELECT * FROM "Requests" WHERE "Id" IN ({id}, {primaryId})
@@ -51,8 +51,13 @@ internal sealed class RequestOperations(StudioDb db, AccessLog log, TimeProvider
             !(command is TransferRequest && previous?.ActorId == employee && previous.PayloadHash == payload))
             return await Reject(404, "NOT_FOUND");
         if (previous != null)
+        {
+            http.Response.Headers["X-Result-Current"] = request.Version == previous.Version ? "true" : "false";
             return previous.PayloadHash == payload ? Receipt(previous) : await Reject(409, "IDEMPOTENCY_CONFLICT");
+        }
         if (command.Version != request.Version) return await Reject(409, "VERSION_CONFLICT");
+        if (request.ConsentWithdrawnAt != null && command is RecordCall or AddNote or IssueQuote or DecideQuote)
+            return await Reject(409, "CONSENT_WITHDRAWN");
         if (request.Status != "in_progress" && !(request.Status == "new" && director &&
             command is CloseRequest { Outcome: "duplicate" or "withdrawn" }))
             return await Reject(409, "REQUEST_NOT_ACTIVE");
@@ -135,7 +140,7 @@ internal sealed class RequestOperations(StudioDb db, AccessLog log, TimeProvider
                     await db.SaveChangesAsync(ct);
                     db.ContactTasks.Add(new ContactTask
                     {
-                        RequestId = id, Kind = "follow_up", AssignedManagerId = employee, DueAt = next!.Value
+                        RequestId = id, Kind = "follow_up", AssignedManagerId = employee, DueAt = next!.Value, CreatedAt = now
                     });
                 }
                 break;
@@ -182,6 +187,14 @@ internal sealed class RequestOperations(StudioDb db, AccessLog log, TimeProvider
         db.Events.Add(entry);
         log.Add(actor, action, true, id.ToString(), reason ?? outcome, before, Snapshot(request));
         await db.SaveChangesAsync(ct);
+        if (command is IQuoteChange)
+        {
+            await db.Deliveries.Where(d => d.RequestId == id && d.Topic == nameof(IssueQuote) &&
+                (d.Status == "pending" || d.Status == "retry"))
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.Status, "obsolete"), ct);
+            await DeliveryQueue.Enqueue(db, id, action, now, null, ct);
+            await db.SaveChangesAsync(ct);
+        }
         await tx.CommitAsync(ct);
         return Receipt(entry);
     }

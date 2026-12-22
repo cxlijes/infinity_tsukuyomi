@@ -15,38 +15,43 @@ public record ResourceUsage(string Kind, string Resource, double AvailableMinute
         ResourceBlock[] blocks, DateTimeOffset from, DateTimeOffset until, DateTimeOffset now)
     {
         var resources = new Dictionary<(string Kind, string Id), List<Edge>>();
-        void Add(InspectionShift shift, DateTimeOffset start, DateTimeOffset end, int open, int plan, int actual)
+        void Add(Allocation window, int open, int plan, int actual)
         {
+            var start = window.From;
+            var end = window.Until;
             if (start < from) start = from;
             if (end > until) end = until;
             if (start >= end) return;
-            void Append(string kind, string id)
-            {
-                if (!resources.TryGetValue((kind, id), out var edges)) resources[(kind, id)] = edges = [];
-                edges.Add(new(start, open, plan, actual));
-                edges.Add(new(end, -open, -plan, -actual));
-            }
-            Append("bay", shift.Bay);
-            Append("master", shift.MasterId.ToString());
-            if (shift.Equipment != null) Append("equipment", shift.Equipment);
+            var key = (window.Kind, window.Resource);
+            if (!resources.TryGetValue(key, out var edges)) resources[key] = edges = [];
+            edges.Add(new(start, open, plan, actual));
+            edges.Add(new(end, -open, -plan, -actual));
         }
 
         foreach (var shift in shifts)
         {
-            var start = shift.StartsAt;
-            foreach (var block in blocks.Where(b => b.Overlaps(shift, shift.StartsAt, shift.EndsAt))
-                         .OrderBy(b => b.StartsAt))
+            var intervals = shift.Use(shift.StartsAt.AddMinutes(shift.SetupMinutes), shift.StartsAt, shift.EndsAt);
+            foreach (var unit in intervals)
             {
-                Add(shift, start, block.StartsAt, 1, 0, 0);
-                if (block.EndsAt > start) start = block.EndsAt;
+                var start = unit.From;
+                foreach (var block in blocks.Where(unit.Blocked).OrderBy(b => b.StartsAt))
+                {
+                    Add(unit with { From = start, Until = block.StartsAt }, 1, 0, 0);
+                    if (block.EndsAt > start) start = block.EndsAt;
+                }
+                Add(unit with { From = start }, 1, 0, 0);
             }
-            Add(shift, start, shift.EndsAt, 1, 0, 0);
         }
         foreach (var p in plans)
         {
-            Add(p.Shift, p.BusyFrom, p.EndsAt.AddMinutes(p.Shift.CleanupMinutes), 0, 1, 0);
-            if ((p.AdmittedAt ?? (p.Status is "arrived" or "completed" ? p.ArrivedAt : null)) is { } admitted)
-                Add(p.Shift, admitted, p.FinishedAt == null || p.BusyUntil > now ? now : p.BusyUntil, 0, 0, 1);
+            foreach (var unit in p.Shift.Use(p.StartsAt, p.BusyFrom, p.EndsAt.AddMinutes(p.Shift.CleanupMinutes)))
+                Add(unit, 0, 1, 0);
+            if ((p.AdmittedAt ?? p.StartedAt) is { } admitted)
+            {
+                var finish = p.FinishedAt == null || p.BusyUntil > now ? now : p.BusyUntil;
+                foreach (var unit in p.Shift.Use(admitted, admitted, finish, p.StageStarts, p.StageIndex))
+                    Add(unit, 0, 0, 1);
+            }
         }
 
         foreach (var (key, edges) in resources.OrderBy(x => x.Key))

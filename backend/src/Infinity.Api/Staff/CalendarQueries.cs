@@ -6,13 +6,56 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Infinity.Api.Staff;
 
-internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTime studio, AccessLog log, QuoteOperations quotes)
+internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTime studio, AccessLog log,
+    QuoteOperations quotes, IConfiguration config)
 {
+    internal bool CallAllowed(DateTimeOffset at)
+    {
+        if (studio.Zone == null) return false;
+        var opens = config["Calls:Opens"];
+        var closes = config["Calls:Closes"];
+        // Without an automatic calling window the manager must verify the time manually.
+        if (opens == null && closes == null) return true;
+        var local = TimeOnly.FromDateTime(studio.Local(at).DateTime);
+        return TimeOnly.TryParse(opens, out var from) && TimeOnly.TryParse(closes, out var until) &&
+            local >= from && local < until;
+    }
     internal IQueryable<InspectionShift> EnabledShifts() =>
         from shift in db.Shifts
         join employee in db.Users on shift.MasterId equals employee.Id
-        where employee.Enabled && employee.Role == StaffRole.Master && employee.GroupCode == shift.GroupCode
+        where shift.RetiredAt == null && employee.Enabled && employee.Role == StaffRole.Master && employee.GroupCode == shift.GroupCode
         select shift;
+
+    internal async Task<Func<InspectionSlot, bool>> Allowed(StudioRequest request, DateTimeOffset now,
+        DateTimeOffset lower, DateTimeOffset upper, CancellationToken ct)
+    {
+        var profile = await db.CheckProfile(request, now, ct);
+        var days = await Days(lower, upper, ct);
+        return slot => profile(slot.Start) && WithinHours(slot.Shift.Steps(), slot.Start,
+            slot.Shift.Use(slot.Start, slot.BusyFrom, slot.BusyUntil), days);
+    }
+
+    internal async Task<List<StudioDay>> Days(DateTimeOffset lower, DateTimeOffset upper, CancellationToken ct)
+    {
+        var start = DateOnly.FromDateTime(studio.Local(lower).DateTime);
+        var end = DateOnly.FromDateTime(studio.Local(upper).DateTime);
+        return await db.StudioDays.Where(d => d.Date >= start && d.Date <= end)
+            .GroupBy(d => d.Date).Select(g => g.OrderByDescending(d => d.Revision).First()).ToListAsync(ct);
+    }
+
+    internal bool WithinHours(IEnumerable<WorkStage> steps, DateTimeOffset cursor,
+        IEnumerable<Allocation> windows, List<StudioDay> days)
+    {
+        foreach (var step in steps)
+        {
+            var until = cursor.AddMinutes(step.Minutes);
+            if (step.Kind == "dry" && studio.Local(cursor).Date != studio.Local(until.AddTicks(-1)).Date)
+                return false;
+            cursor = until;
+        }
+        return windows.Where(a => a.Kind == "master").All(a => days.All(d =>
+            d.Covers(studio.Local(a.From), studio.Local(a.Until.AddTicks(-1)))));
+    }
 
     internal async Task<Capacity> Load(DateTimeOffset lower, DateTimeOffset until, DateTimeOffset now, CancellationToken ct)
     {
@@ -20,11 +63,8 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
             .Where(p => p.BusyFrom < until && ((p.BusyUntil > lower &&
                 (p.Status == "confirmed" || p.Status == "completed" || p.Status == "arrived" ||
                  (p.Status == "held" && p.ExpiresAt > now))) ||
-                (p.Status == "arrived" && p.BusyUntil <= now)))
+                p.Status == "arrived"))
             .ToArrayAsync(ct);
-        // An actual overrun blocks further use until the assigned master records release.
-        foreach (var overrun in plans.Where(p => p.Status == "arrived" && p.BusyUntil <= now))
-            overrun.BusyUntil = DateTimeOffset.MaxValue;
         var blocks = await db.ResourceBlocks.AsNoTracking()
             .Where(b => b.StartsAt < until && b.EndsAt > lower).ToArrayAsync(ct);
         return new(plans, blocks);
@@ -68,7 +108,7 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
                 !s.Variants.Any(v => r.VariantIds.Contains(v.Id) && !v.Available))
         }).SingleOrDefaultAsync(ct);
         if (request == null) return await Missing(id, actor, ct);
-        if (request.Status != "in_progress" || !request.available)
+        if (request.Status != "in_progress" || request.row.ConsentWithdrawnAt != null || !request.available)
             return Results.Conflict(new Failure("INSPECTION_UNAVAILABLE"));
 
         var now = clock.GetUtcNow();
@@ -78,7 +118,8 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
             return Results.Conflict(new Failure("VISIT_STARTED"));
         var approved = purpose == "work" ? await db.Quotes.AsNoTracking().SingleOrDefaultAsync(q =>
             q.RequestId == id && q.Status == "accepted", ct) : null;
-        if (purpose == "work" && (approved == null || approved.ReportId != await quotes.CurrentReport(request.row, ct)))
+        if (purpose == "work" && (approved == null || (quoteNumber == null || quoteNumber == approved.Number) &&
+            !await quotes.Applicable(request.row, approved, ct)))
             return Results.Conflict(new Failure("WORK_NOT_AUTHORIZED"));
         if (original != null && original.QuoteNumber != approved?.Number)
             return Results.Conflict(new Failure("PURPOSE_CONFLICT"));
@@ -95,16 +136,18 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
         var shifts = await EnabledShifts().AsNoTracking()
             .Where(s => s.GroupCode == request.GroupCode && s.Purpose == purpose && s.EndsAt > lower && s.StartsAt < until)
             .ToArrayAsync(ct);
-        var capacity = await Load(lower, until, now, ct);
+        var capacity = await Load(lower.AddDays(-1), until.AddDays(1), now, ct);
+        var allowed = await Allowed(request.row, now, lower.AddDays(-1), until.AddDays(1), ct);
         var slots = shifts.SelectMany(s => s.Slots())
             .Where(s => DateOnly.FromDateTime(studio.Local(s.Start).DateTime) == date &&
                 (approved == null || (s.End <= approved.FinishBy && s.Shift.DurationMinutes >= approved.DurationMinutes)) &&
                 !(s.Shift.Id == original?.ShiftId && s.Start == original.StartsAt) &&
-                capacity.CanBook(s, now, original?.Id))
+                allowed(s) && capacity.CanBook(s, now, original?.Id))
             .OrderBy(s => s.Start).ThenBy(s => s.Shift.Id)
             .Select(s => new
             {
                 shiftId = s.Shift.Id, s.Shift.MasterId, s.Shift.Bay, s.Shift.Equipment,
+                stages = s.Shift.Steps(), s.Shift.ResumeShiftId,
                 startsAt = studio.Local(s.Start), endsAt = studio.Local(s.End)
             }).ToArray();
         return Results.Ok(new { zone = studio.Zone, purpose, quoteNumber = approved?.Number, request.Version,
@@ -125,7 +168,7 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
                                    plan.Status == "confirmed" && plan.StartsAt > now &&
                                    (reminder.HoursBefore == 3 || plan.StartsAt > now.AddHours(3))
                                orderby reminder.DueAt
-                               select new { reminder.PlanId, reminder.HoursBefore, reminder.DueAt }).ToListAsync(ct);
+                               select new { reminder.PlanId, reminder.HoursBefore, reminder.DueAt, reminder.RescheduledAt }).ToListAsync(ct);
         log.Add(actor, "booking_read", true, id.ToString());
         await db.SaveChangesAsync(ct);
         return Results.Ok(new { zone = studio.Zone, request.Version, reminders,
@@ -136,7 +179,7 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
         from reminder in db.VisitReminders
         join plan in db.Plans on reminder.PlanId equals plan.Id
         join contact in db.CustomerContacts on plan.ConfirmedContactId equals contact.Id
-        where !reminder.Cancelled && reminder.CompletedAt == null && reminder.DueAt <= now &&
+        where !reminder.Cancelled && reminder.CompletedAt == null && (reminder.RescheduledAt ?? reminder.DueAt) <= now &&
             plan.Status == "confirmed" && plan.StartsAt > now && !plan.AtRisk &&
             contact.EndedAt == null && contact.UnreachableAt == null &&
             (reminder.HoursBefore == 3 || plan.StartsAt > now.AddHours(3))
@@ -146,6 +189,7 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
     {
         if (studio.Zone == null) return NotConfigured();
         var now = clock.GetUtcNow();
+        await StudioMaintenance.Review(db, now, ct);
         var employee = actor.EmployeeId();
         var groupCode = actor.FindFirstValue("group");
         var own = from plan in db.Plans
@@ -153,17 +197,26 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
                   where r.GroupCode == groupCode && r.AssignedManagerId == employee &&
                       (plan.Status == "confirmed" || plan.Status == "arrived" && plan.AtRisk)
                   select new { planId = plan.Id, plan.RequestId, r.Version, plan.VisitId, plan.VisitVersion,
-                      plan.StartsAt, plan.NextCheckAt, plan.AtRisk };
+                      plan.StartsAt, plan.NextCheckAt, plan.AtRisk, plan.ReviewReason };
         var calls = await (from reminder in DueCalls(now)
                            join plan in own on reminder.PlanId equals plan.planId
-                           orderby reminder.DueAt
+                           orderby reminder.RescheduledAt ?? reminder.DueAt
                            select new { reminder.PlanId, plan.RequestId, plan.Version, plan.StartsAt,
-                               reminder.HoursBefore, reminder.DueAt }).ToListAsync(ct);
+                               reminder.HoursBefore, dueAt = reminder.RescheduledAt ?? reminder.DueAt }).ToListAsync(ct);
+        var future = await (from reminder in db.VisitReminders
+                            join plan in own on reminder.PlanId equals plan.planId
+                            where !plan.AtRisk && !reminder.Cancelled && reminder.CompletedAt == null && plan.StartsAt > now &&
+                                db.Plans.Any(p => p.Id == plan.planId && db.CustomerContacts.Any(c =>
+                                    c.Id == p.ConfirmedContactId && c.EndedAt == null && c.UnreachableAt == null)) &&
+                                (reminder.HoursBefore == 3 || plan.StartsAt > now.AddHours(3))
+                            select new { reminder.PlanId, plan.RequestId, plan.Version, plan.StartsAt,
+                                reminder.HoursBefore, dueAt = reminder.RescheduledAt ?? reminder.DueAt }).ToArrayAsync(ct);
         var checks = await own.Where(p => p.NextCheckAt <= now || p.AtRisk)
             .OrderBy(p => p.StartsAt).ToListAsync(ct);
         log.Add(actor, "calendar_tasks", true);
         await db.SaveChangesAsync(ct);
-        return Results.Ok(new { zone = studio.Zone, calls, checks });
+        return Results.Ok(new { zone = studio.Zone, calls = calls.Where(c => CallAllowed(c.dueAt) && CallAllowed(now)),
+            arrange = future.Where(c => !CallAllowed(c.dueAt) || c.dueAt <= now && !CallAllowed(now)), checks });
     }
 
     internal async Task<IResult> Day(DateOnly date, ClaimsPrincipal actor, CancellationToken ct)
@@ -198,7 +251,8 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
             zone = studio.Zone,
             shifts = shifts.Where(s => OnDate(s.StartsAt, s.EndsAt)).Select(s => new
             {
-                s.Id, s.GroupCode, s.MasterId, s.Bay, s.Equipment, s.Purpose, startsAt = studio.Local(s.StartsAt),
+                s.Id, s.GroupCode, s.MasterId, s.Bay, s.Equipment, s.Purpose, stages = s.Steps(), s.ReplacesShiftId, s.ResumeShiftId,
+                startsAt = studio.Local(s.StartsAt),
                 endsAt = studio.Local(s.EndsAt), s.DurationMinutes, s.StepMinutes, s.SetupMinutes, s.CleanupMinutes
             }),
             blocks = blocks.Where(b => OnDate(b.StartsAt, b.EndsAt) &&
@@ -211,7 +265,8 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
     private object Describe(InspectionPlan p, DateTimeOffset now) => new
     {
         planId = p.Id, p.RequestId, p.VisitId, p.VisitVersion, p.ReplacesId, p.ShiftId,
-        p.Shift.Purpose, p.QuoteNumber, p.AbortReason, p.AdmittedAt,
+        p.Shift.Purpose, p.QuoteNumber, p.AbortReason, p.AdmittedAt, p.StopRequestedAt, p.ReviewReason, p.StageIndex,
+        stages = p.Shift.Steps(), p.StageStarts, p.Shift.ResumeShiftId,
         p.Shift.MasterId, p.Shift.Bay, p.Shift.Equipment, p.AtRisk, p.ExpiresAt,
         startsAt = studio.Local(p.StartsAt), endsAt = studio.Local(p.EndsAt),
         p.ArrivedAt, p.FinishedAt, p.NextCheckAt, p.AwaitingResolution, p.BusyUntil,

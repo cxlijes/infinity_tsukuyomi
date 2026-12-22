@@ -4,7 +4,9 @@ using Infinity.Domain;
 namespace Infinity.Application;
 
 public record PublishShift(Guid MasterId, string? Bay, string? Equipment, string? StartsAt, string? EndsAt,
-    int DurationMinutes, int StepMinutes, int SetupMinutes, int CleanupMinutes, string Purpose = "inspection");
+    int DurationMinutes, int StepMinutes, int SetupMinutes, int CleanupMinutes, string Purpose = "inspection",
+    WorkStage[]? Stages = null, bool StorageApproved = false, Guid? ReplacesShiftId = null, bool Preview = false,
+    Guid? ResumeShiftId = null);
 public record BlockResource(string? Kind, string? Resource, string? StartsAt, string? EndsAt, string? Reason);
 
 public interface IBookingCommand { int Version { get; } }
@@ -13,6 +15,8 @@ public record HoldSlot(int Version, Guid ShiftId, string? StartsAt, Guid? VisitI
     int? QuoteNumber = null, bool ResourcesChecked = false) : IBookingCommand;
 public record ReleaseSlot(int Version, Guid HoldId) : IBookingCommand;
 public record ReminderCall(int Version, Guid PlanId, int HoursBefore, string? CallResult) : IBookingCommand;
+public record PlanCall(int Version, Guid PlanId, int HoursBefore, bool Skip, string? AgreedAt,
+    bool ClientAgreed) : IBookingCommand;
 public record ConfirmSlot(int Version, Guid? HoldId, Guid? ShiftId, string? StartsAt,
     string? Phone, bool ClientConfirmed, Guid? VisitId, int? VisitVersion,
     int? QuoteNumber = null, bool ResourcesChecked = false) : IBookingCommand;

@@ -24,7 +24,8 @@ internal sealed partial class CalendarOperations
             s.Id == selected && s.GroupCode == request.GroupCode, ct);
         var slot = shift?.Slots().SingleOrDefault(s => s.Start == start);
         if (slot == null || shift == null ||
-            !await ServiceAvailable(request, ct))
+            !await ServiceAvailable(request, ct) ||
+            !(await queries.Allowed(request, Now(), slot.BusyFrom, slot.BusyUntil, ct))(slot))
         {
             if (hold != null) hold.Status = "released";
             return Error("INSPECTION_UNAVAILABLE", 409);
@@ -47,7 +48,7 @@ internal sealed partial class CalendarOperations
             }
             else if (approved?.Status != "accepted") return Error("WORK_NOT_AUTHORIZED", 409);
             if (!resourcesChecked || approved == null || approved.FinishBy < slot.End ||
-                approved.DurationMinutes > shift.DurationMinutes || approved.ReportId != await quotes.CurrentReport(request, ct))
+                approved.DurationMinutes > shift.DurationMinutes || !await quotes.Applicable(request, approved, ct))
                 return Error("WORK_NOT_AUTHORIZED", 409);
         }
 
@@ -143,7 +144,7 @@ internal sealed partial class CalendarOperations
         new(created ? 201 : 200, new
         {
             version = request.Version + 1, plan.VisitId, plan.VisitVersion, plan.Status, plan.NextCheckAt,
-            plan.AwaitingResolution, plan.BusyUntil, plan.AtRisk,
+            plan.AwaitingResolution, plan.BusyUntil, plan.AtRisk, plan.ReviewReason, plan.StopRequestedAt,
             purpose = plan.Shift.Purpose, plan.QuoteNumber, zone = studio.Zone,
             startsAt = studio.Local(plan.StartsAt), endsAt = studio.Local(plan.EndsAt)
         });

@@ -20,6 +20,11 @@ internal static class StaffEndpoints
         staff.MapRequests();
         staff.MapCalendar();
         staff.MapStudio();
+        staff.MapDelivery();
+        staff.MapDuplicates();
+        staff.MapPhotos();
+        staff.MapGet("/changes", (string? cursor, ClaimsPrincipal actor, Changes feed, StudioDb db,
+            TimeProvider clock, AccessLog log, CancellationToken ct) => feed.Read(cursor, actor, db, clock, log, ct));
         auth.MapGet("/csrf", (HttpContext http, IAntiforgery csrf) =>
             Results.Ok(new { token = csrf.GetAndStoreTokens(http).RequestToken })).AllowAnonymous();
         auth.MapPost("/login", (Login input, StaffAccounts accounts, HttpContext http, CancellationToken ct) =>
@@ -65,7 +70,7 @@ internal static class StaffEndpoints
             return Results.UnprocessableEntity(new Failure("REASON_REQUIRED"));
         }
 
-        var request = await db.Requests.Where(r => r.Id == id && r.Contacts.Any(c =>
+        var request = await db.Requests.Where(r => r.Id == id && r.ConsentWithdrawnAt == null && r.Contacts.Any(c =>
                 c.EndedAt == null && c.UnreachableAt == null))
             .Select(r => new { r.GroupCode, r.AssignedManagerId,
                 Phone = r.Contacts.Single(c => c.EndedAt == null).Phone }).SingleOrDefaultAsync(ct);

@@ -120,6 +120,15 @@ internal sealed partial class StaffAccounts(StudioDb db, UserManager<StaffUser> 
         if (user == null) return Results.NotFound(new Failure("NOT_FOUND"));
         var before = State(user);
         var wasMaster = user.Role == StaffRole.Master;
+        if ((!input.Enabled.Value || user.Role != role || user.GroupCode != input.GroupCode) &&
+            (await db.ContactTasks.AnyAsync(t => t.AssignedManagerId == id && t.Status == "open", ct) ||
+             await db.Plans.AnyAsync(p => p.Shift.MasterId == id && p.Status == "arrived", ct)))
+        {
+            log.Add(actor, "employee_access", false, id.ToString(), "ACTIVE_ASSIGNMENTS");
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return Conflict("ACTIVE_ASSIGNMENTS");
+        }
         user.Role = role;
         user.GroupCode = input.GroupCode!;
         user.Enabled = input.Enabled.Value;

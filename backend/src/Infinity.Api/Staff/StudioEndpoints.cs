@@ -17,11 +17,12 @@ internal static class StudioEndpoints
         var director = staff.MapGroup("").RequireAuthorization(p => p.RequireRole(StaffSecurity.Director));
         director.MapPut("/services/{serviceId}/availability", SetAvailability);
         director.MapGet("/reports", StudioReport.Read);
+        director.MapPolicies();
     }
 
     public static object[] Services(IEnumerable<Service> rows) => rows.Select(s => new
     {
-        s.Id, s.Name, s.Available,
+        s.Id, s.Name, s.Available, s.Mode,
         variants = s.Variants.OrderBy(v => v.Position).Select(v => new { v.Id, v.Name, v.Available })
     }).ToArray();
 
@@ -40,11 +41,16 @@ internal static class StudioEndpoints
         var variant = service?.Variants.SingleOrDefault(v => v.Id == input.VariantId);
         if (service == null || input.VariantId != null && variant == null)
             return Results.NotFound(new Failure("NOT_FOUND"));
-        var revision = Revision(Services(rows));
+        var visible = await db.CatalogAt(clock.GetUtcNow(), ct);
+        var revision = Revision(Services(visible));
         if (input.Revision != revision) return Results.Conflict(new Failure("CATALOG_CHANGED"));
         if (variant == null) service.Available = input.Available.Value;
         else variant.Available = input.Available.Value;
-        var updated = Revision(Services(rows));
+        var visibleService = visible.SingleOrDefault(x => x.Id == serviceId);
+        if (visibleService == null) return Results.Conflict(new Failure("SERVICE_HIDDEN"));
+        if (variant == null) visibleService.Available = service.Available;
+        else visibleService.Variants.Single(v => v.Id == variant.Id).Available = variant.Available;
+        var updated = Revision(Services(visible));
         var now = clock.GetUtcNow();
         var affected = from plan in db.Plans
                        join r in db.Requests on plan.RequestId equals r.Id

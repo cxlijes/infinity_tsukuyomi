@@ -9,6 +9,8 @@ using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddStaffSecurity();
+builder.Services.AddSingleton<Changes>();
+builder.Services.AddHostedService<StudioMaintenance>();
 builder.Services.AddScoped<CustomerOperations>();
 builder.Services.AddScoped<RequestOperations>();
 builder.Services.AddScoped<QuoteOperations>();
@@ -62,7 +64,8 @@ app.Use(async (context, next) =>
     if (context.Request.Path.StartsWithSegments(StaffSecurity.Prefix))
     {
         var size = context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>();
-        if (size is { IsReadOnly: false }) size.MaxRequestBodySize = 16384;
+        if (size is { IsReadOnly: false }) size.MaxRequestBodySize =
+            context.Request.Path.StartsWithSegments(StaffSecurity.Prefix + "/photos/upload") ? PhotoEndpoints.Limit : 16384;
     }
     try { await next(); }
     catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested) { }

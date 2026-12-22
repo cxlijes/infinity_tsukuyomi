@@ -29,14 +29,18 @@ internal static class CalendarEndpoints
         requests.Command<ReleaseSlot>("holds/release");
         requests.Command<ConfirmSlot>("visits");
         requests.Command<CancelVisit>("visits/cancel");
+        requests.Command<StopWork>("visits/stop");
         requests.Command<CheckAttendance>("visits/attendance");
         requests.Command<ReminderCall>("visits/reminders");
+        requests.Command<PlanCall>("visits/reminders/plan");
         var master = staff.MapGroup("/requests/{id:long}")
             .RequireAuthorization(p => p.RequireRole(nameof(Infinity.Domain.StaffRole.Master)));
         master.Command<VisitFact>("visits/facts");
         master.Command<StartVisit>("visits/start");
         master.Command<RecordInspection>("inspections");
         master.Command<WorkControl>("visits/control");
+        master.Command<ReturnStopped>("visits/return");
+        master.Command<AdvanceStage>("visits/stage");
         master.MapGet("/visits/{visitId:guid}", (long id, Guid visitId, ClaimsPrincipal actor, VisitQueries queries,
             CancellationToken ct) => queries.Technical(id, visitId, actor, ct));
     }

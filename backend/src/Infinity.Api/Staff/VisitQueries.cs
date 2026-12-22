@@ -17,7 +17,8 @@ internal sealed class VisitQueries(StudioDb db, TimeProvider clock, AccessLog lo
                               p.Shift.MasterId == employee &&
                               (p.Status == "confirmed" || p.Status == "arrived" || p.Status == "completed")
                           select new { planId = p.Id, r.Version, r.VehicleId, p.Status, p.VisitVersion,
-                              p.Shift.Purpose, p.QuoteNumber, p.AtRisk, p.AbortReason }).SingleOrDefaultAsync(ct);
+                              p.Shift.Purpose, p.QuoteNumber, p.AtRisk, p.AbortReason, p.StageIndex,
+                              p.ReviewReason, p.StopRequestedAt, p.Shift.StageData }).SingleOrDefaultAsync(ct);
         log.Add(actor, "technical_read", plan != null, id.ToString());
         await db.SaveChangesAsync(ct);
         if (plan == null) return Results.NotFound(new Failure("NOT_FOUND"));

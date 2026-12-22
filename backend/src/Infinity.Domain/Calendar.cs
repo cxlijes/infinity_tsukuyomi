@@ -3,6 +3,10 @@ namespace Infinity.Domain;
 // One approved combination of staff, bay and equipment for a dated shift.
 public sealed class InspectionShift
 {
+    public Guid? ResumeShiftId { get; init; }
+    public Guid? ReplacesShiftId { get; init; }
+    public DateTimeOffset? RetiredAt { get; set; }
+    public string? StageData { get; init; }
     public string Purpose { get; init; } = "inspection";
     public Guid Id { get; init; } = Guid.NewGuid();
     public required Guid MasterId { get; init; }
@@ -28,6 +32,7 @@ public sealed class InspectionShift
         {
             var end = start.AddMinutes(DurationMinutes);
             yield return new(this, start, end, start.AddMinutes(-SetupMinutes), end.AddMinutes(CleanupMinutes));
+            if (ResumeShiftId != null) yield break;
         }
     }
 }
@@ -42,9 +47,9 @@ public record InspectionSlot(InspectionShift Shift, DateTimeOffset Start, DateTi
     public bool Fits(DateTimeOffset now, IEnumerable<InspectionPlan> plans,
         IEnumerable<ResourceBlock> blocks, Guid? originalPlanId, Guid? ownHoldId) =>
         BusyUntil <= Shift.EndsAt &&
-        !blocks.Any(b => b.Overlaps(Shift, BusyFrom, BusyUntil)) &&
-        !plans.Any(p => p.Id != originalPlanId && p.Id != ownHoldId && p.Occupies(now) &&
-            p.BusyFrom < BusyUntil && BusyFrom < p.BusyUntil && Shift.SharesResource(p.Shift));
+        !Shift.Use(Start, BusyFrom, BusyUntil).Any(a => blocks.Any(a.Blocked) ||
+            plans.Any(p => p.Id != originalPlanId && p.Id != ownHoldId && p.Occupies(now) &&
+                p.Use(now).Any(a.Intersects)));
 }
 
 public sealed class ResourceBlock
@@ -69,6 +74,12 @@ public sealed class ResourceBlock
 // A move creates a new plan for the same visit. Superseded plans remain in history.
 public sealed class InspectionPlan
 {
+    public DateTimeOffset[]? StageStarts { get; set; }
+    public DateTimeOffset? StopRequestedAt { get; set; }
+    public string? StopReason { get; set; }
+    public string? ReviewReason { get; set; }
+    public int StageIndex { get; set; }
+    public DateTimeOffset? StartedAt { get; set; }
     public int? QuoteNumber { get; set; }
     public DateTimeOffset? AdmittedAt { get; set; }
     public string? AbortReason { get; set; }
@@ -100,6 +111,8 @@ public sealed class InspectionPlan
 
 public sealed class VisitReminder
 {
+    public DateTimeOffset? RescheduledAt { get; set; }
+    public string? Outcome { get; set; }
     public Guid PlanId { get; init; }
     public int HoursBefore { get; init; }
     public DateTimeOffset DueAt { get; init; }

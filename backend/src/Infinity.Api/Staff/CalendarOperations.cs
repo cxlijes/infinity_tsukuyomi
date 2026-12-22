@@ -50,13 +50,31 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
 
         var previous = await db.CalendarCommands.FindAsync([key], ct);
         if (previous != null)
-            return previous.PayloadHash == hash
-                ? Results.Content(previous.Response, "application/json", statusCode: previous.Status)
-                : Results.Conflict(new Failure("IDEMPOTENCY_CONFLICT"));
+        {
+            if (previous.PayloadHash != hash) return Results.Conflict(new Failure("IDEMPOTENCY_CONFLICT"));
+            if (request != null && previous.Status < 400)
+            {
+                var snapshot = JsonSerializer.Deserialize<JsonElement>(previous.Response);
+                var live = snapshot.GetProperty("version").GetInt32() == request.Version;
+                if (input is HoldSlot && snapshot.TryGetProperty("holdId", out var h))
+                {
+                    var holdId = h.GetGuid();
+                    var time = Now();
+                    live &= await db.Plans.AnyAsync(p => p.Id == holdId && p.Status == "held" && p.ExpiresAt > time, ct);
+                }
+                http.Response.Headers["X-Result-Current"] = live ? "true" : "false";
+                if (!live)
+                    return Results.Json(new { original = snapshot, current = false, currentVersion = request.Version },
+                        statusCode: previous.Status);
+            }
+            return Results.Content(previous.Response, "application/json", statusCode: previous.Status);
+        }
 
         var now = Now();
         var result = input switch
         {
+            HoldSlot or ConfirmSlot or StartVisit or ReminderCall or PlanCall when request?.ConsentWithdrawnAt != null =>
+                Error("CONSENT_WITHDRAWN", 409),
             PublishShift shift => await Publish(shift, now, ct),
             BlockResource block => await Block(block, now, ct),
             IMasterCommand command when request != null && command is not VisitFact =>
@@ -78,6 +96,8 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
                     CancelVisit c => c.Reason,
                     CheckAttendance a => a.Decision,
                     VisitFact f => f.AbortReason ?? f.Fact,
+                    StopWork => "stop_agreed",
+                    ReturnStopped => "returned",
                     WorkControl w => w.Passed == true ? "passed" : "defect",
                     RecordInspection i => i.Corrects == null ? "report" : "correction",
                     ReminderCall r => r.HoursBefore == 24 ? "reminder_24h" : "reminder_3h",
@@ -100,6 +120,16 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
         log.Add(actor, action, success, id?.ToString(), (result.Body as Failure)?.Code ??
             (input as BlockResource)?.Reason, before?.ToString(), request?.Version.ToString());
         await db.SaveChangesAsync(ct);
+        if (success && request != null && input is ConfirmSlot or CancelVisit or StopWork or ReturnStopped)
+        {
+            var plan = await db.Plans.Where(p => p.RequestId == request.Id && p.VisitId != null &&
+                p.Status != "replaced").OrderByDescending(p => p.ConfirmedAt).FirstAsync(ct);
+            await db.Deliveries.Where(d => d.RequestId == request.Id && d.PlanId != null &&
+                (d.Status == "pending" || d.Status == "retry"))
+                .ExecuteUpdateAsync(s => s.SetProperty(d => d.Status, "obsolete"), ct);
+            await DeliveryQueue.Enqueue(db, request.Id, action, now, plan, ct);
+            await db.SaveChangesAsync(ct);
+        }
         await tx.CommitAsync(ct);
         return Results.Content(json, "application/json", statusCode: result.Status);
     }
@@ -121,16 +151,67 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
         var master = await db.Users.AsNoTracking().SingleOrDefaultAsync(u =>
             u.Id == input.MasterId && u.Role == StaffRole.Master && u.Enabled, ct);
         if (master == null) return Error("INVALID_MASTER");
-        if (await db.Shifts.AnyAsync(s => s.MasterId == master.Id && s.Bay == bay &&
+        if (input.Stages is { } steps)
+        {
+            if (input.Purpose != "work" || steps.Length is < 1 or > 32 ||
+                steps.Any(x => x == null || x.Minutes is < 1 or > 1440 ||
+                    x.Kind is not ("work" or "move" or "dry" or "storage") || ResourceCode(x.Bay) == null ||
+                    x.Equipment != null && ResourceCode(x.Equipment) == null) ||
+                steps.Sum(x => x.Minutes) != input.DurationMinutes || steps[0].Kind != "work" ||
+                steps[^1].Kind is not ("work" or "dry") || ResourceCode(steps[0].Bay) != bay ||
+                ResourceCode(steps[0].Equipment) != equipment) return Error("INVALID_STAGES");
+            for (var i = 0; i < steps.Length; i++)
+            {
+                var part = steps[i];
+                steps[i] = part with { Bay = ResourceCode(part.Bay)!, Equipment = ResourceCode(part.Equipment) };
+                if (i > 0 && steps[i].Bay != steps[i-1].Bay && part.Kind != "move") return Error("MOVE_REQUIRED");
+                if (part.Kind == "storage" && (!input.StorageApproved || steps[i-1].Kind != "move" ||
+                    steps[i+1].Kind != "move")) return Error("STORAGE_APPROVAL_REQUIRED");
+            }
+        }
+        var storage = Array.FindIndex(input.Stages ?? [], x => x.Kind == "storage");
+        if (storage >= 0)
+        {
+            var stages = input.Stages!;
+            var resumeAt = start.Value.AddMinutes(input.SetupMinutes + stages.Take(storage + 1).Sum(x => x.Minutes));
+            var returningBay = stages[storage + 1].Bay;
+            if (input.ResumeShiftId == null || stages.Count(s => s.Kind == "storage") != 1 ||
+                stages[storage].Bay == stages[storage-2].Bay || stages[storage].Bay == returningBay ||
+                !await queries.EnabledShifts().AnyAsync(s => s.Id == input.ResumeShiftId && s.MasterId == master.Id &&
+                    s.Purpose == "work" && s.Bay == returningBay && s.StartsAt <= resumeAt && s.EndsAt >= end &&
+                    s.ResumeShiftId == null && s.Id != input.ReplacesShiftId, ct))
+                return Error("RESUME_SHIFT_REQUIRED", 409);
+        }
+        else if (input.ResumeShiftId != null) return Error("UNEXPECTED_RESUME_SHIFT");
+        InspectionShift? old = null;
+        if (input.ReplacesShiftId != null)
+        {
+            old = await db.Shifts.SingleOrDefaultAsync(s => s.Id == input.ReplacesShiftId && s.RetiredAt == null, ct);
+            if (old == null || old.StartsAt <= now || start <= now) return Error("SHIFT_NOT_REPLACEABLE", 409);
+            if (await db.Shifts.AnyAsync(s => s.ResumeShiftId == old.Id && s.RetiredAt == null && s.EndsAt > now, ct))
+                return Error("RESUME_SHIFT_IN_USE", 409);
+            var affected = await db.Plans.Where(p => p.ShiftId == old.Id &&
+                (p.Status == "confirmed" || p.Status == "arrived" || p.Status == "held" && p.ExpiresAt > now))
+                .Select(p => new { p.RequestId, p.VisitId, p.Status }).ToListAsync(ct);
+            if (input.Preview) return Ok(new { affected });
+            if (affected.Count != 0) return Error("SHIFT_IN_USE", 409);
+        }
+        if (await db.Shifts.AnyAsync(s => s.RetiredAt == null && s.Id != input.ReplacesShiftId &&
+            s.Id != input.ResumeShiftId && s.MasterId == master.Id && s.Bay == bay &&
             s.Equipment == equipment && s.Purpose == input.Purpose && s.StartsAt < end && s.EndsAt > start, ct))
             return Error("SHIFT_EXISTS", 409);
 
         var shift = new InspectionShift
         {
+            StageData = input.Stages == null ? null : JsonSerializer.Serialize(input.Stages),
+            ReplacesShiftId = input.ReplacesShiftId,
+            ResumeShiftId = input.ResumeShiftId,
             MasterId = master.Id, GroupCode = master.GroupCode, Bay = bay, Equipment = equipment, Purpose = input.Purpose,
             StartsAt = start.Value, EndsAt = end.Value, DurationMinutes = input.DurationMinutes,
             StepMinutes = input.StepMinutes, SetupMinutes = input.SetupMinutes, CleanupMinutes = input.CleanupMinutes
         };
+        if (input.Preview) return Ok(new { available = true });
+        if (old != null) old.RetiredAt = now;
         db.Shifts.Add(shift);
         return Created(new { shiftId = shift.Id, zone = studio.Zone });
     }
@@ -156,7 +237,7 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
             .ToListAsync(ct);
         var released = 0;
         var risk = new List<Guid>();
-        foreach (var plan in affected.Where(p => block.Overlaps(p.Shift, p.BusyFrom, p.BusyUntil)))
+        foreach (var plan in affected.Where(p => p.Use(now).Any(a => a.Blocked(block))))
         {
             if (plan.Status == "held")
             {
@@ -166,6 +247,8 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
             else
             {
                 plan.AtRisk = true;
+                plan.ReviewReason = input.Reason;
+                await DeliveryQueue.Enqueue(db, plan.RequestId, "blocked", now, plan, ct);
                 risk.Add(plan.VisitId!.Value);
             }
         }
@@ -183,8 +266,23 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
         foreach (var stale in plans.Where(p => p.Status == "held" && p.ExpiresAt <= now)) stale.Status = "expired";
         var hold = plans.SingleOrDefault(p => p.Status == "held");
         var visit = plans.SingleOrDefault(p => p.Status is "confirmed" or "arrived");
+        if (visit?.StopRequestedAt != null) return Error("RETURN_REQUIRED", 409);
         switch (command)
         {
+            case StopWork stop:
+                if (!Matches(visit, stop.VisitId, stop.VisitVersion) || visit!.Status != "arrived" ||
+                    visit.QuoteNumber == null || !await db.WorkRecords.AnyAsync(w => w.PlanId == visit.Id, ct))
+                    return Error("WORK_NOT_STARTED", 409);
+                if (!stop.ClientAgreed || !stop.ConsequencesSettled || !QuoteValidation.Text(stop.Reason, 500))
+                    return Error("SETTLEMENT_REQUIRED");
+                if (await db.Quotes.AnyAsync(q => q.RequestId == request.Id && q.Status == "offered" &&
+                    q.ValidUntil > now, ct)) return Error("WITHDRAW_OFFER_FIRST", 409);
+                visit.StopRequestedAt = now;
+                visit.StopReason = stop.Reason!.Trim();
+                visit.AtRisk = true;
+                visit.ReviewReason = "return_pending";
+                visit.VisitVersion++;
+                return VisitResult(request, visit);
             case ReleaseSlot release:
                 if (hold == null || hold.Id != release.HoldId) return Error("HOLD_INACTIVE", 410);
                 hold.Status = "released";
@@ -195,13 +293,37 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
                 if (!cancel.Confirmed || cancel.Reason is not ("client_request" or "studio" or "resource_failure"))
                     return Error("CANCELLATION_REASON_REQUIRED");
                 return await Cancel(request, visit, hold, "cancelled", ct);
+            case PlanCall adjust:
+                if (visit?.Id != adjust.PlanId || visit.Status != "confirmed" || visit.StartsAt <= now)
+                    return Error("VISIT_CONFLICT", 409);
+                var reminder = await db.VisitReminders.FindAsync([adjust.PlanId, adjust.HoursBefore], ct);
+                if (reminder == null || reminder.Cancelled || reminder.CompletedAt != null ||
+                    adjust.HoursBefore == 24 && now >= visit.StartsAt.AddHours(-3))
+                    return Error("REMINDER_INACTIVE", 409);
+                if (adjust.Skip)
+                {
+                    reminder.Cancelled = true;
+                    reminder.Outcome = "skipped";
+                }
+                else
+                {
+                    if (!adjust.ClientAgreed || StudioTime.Parse(adjust.AgreedAt) is not { } agreed ||
+                        agreed <= now || agreed >= visit.StartsAt || !queries.CallAllowed(agreed) ||
+                        adjust.HoursBefore == 24 && agreed >= visit.StartsAt.AddHours(-3))
+                        return Error("INVALID_CALL_TIME");
+                    reminder.RescheduledAt = agreed;
+                }
+                return Ok(new { version = request.Version + 1, reminder.RescheduledAt, reminder.Cancelled });
             case ReminderCall call:
                 if (visit?.Id != call.PlanId) return Error("VISIT_CONFLICT", 409);
                 if (call.CallResult is not ("answered" or "no_answer")) return Error("CALL_REQUIRED");
                 var due = await queries.DueCalls(now).SingleOrDefaultAsync(r =>
                     r.PlanId == call.PlanId && r.HoursBefore == call.HoursBefore, ct);
                 if (due == null) return Error("REMINDER_NOT_DUE", 409);
+                if (!queries.CallAllowed(now) || !queries.CallAllowed(due.RescheduledAt ?? due.DueAt))
+                    return Error("CALL_WINDOW_CLOSED", 409);
                 due.CompletedAt = now;
+                due.Outcome = call.CallResult;
                 return Ok(new { version = request.Version + 1, due.PlanId, due.HoursBefore, due.CompletedAt });
             case CheckAttendance check:
                 if (!Matches(visit, check.VisitId, check.VisitVersion)) return Error("VISIT_CONFLICT", 409);
@@ -232,7 +354,6 @@ internal sealed partial class CalendarOperations(StudioDb db, TimeProvider clock
                     if (actual.Fits(now, capacity.Plans, capacity.Blocks, visit.Id, hold?.Id))
                     {
                         visit.Status = "arrived";
-                        visit.AdmittedAt = now;
                         visit.BusyUntil = actual.BusyUntil;
                         visit.AtRisk = false;
                     }

@@ -32,6 +32,7 @@ public sealed class IntakeOptions
 
 public interface IRequestStore
 {
+    Task<DateTimeOffset> Deadline(ReplySchedule schedule, DateTimeOffset accepted, CancellationToken ct);
     Task<Service[]> Catalog(CancellationToken ct);
     Task<Submission?> Find(string attempt, CancellationToken ct);
     Task<Submission?> Save(StudioRequest request, CancellationToken ct);
@@ -86,7 +87,7 @@ public sealed class Intake(IRequestStore store, IntakeOptions options, TimeProvi
             ServiceId = service?.Id, VariantIds = ids, ProjectId = draft.ProjectId,
             VehicleText = draft.VehicleText?.Trim(), Comment = draft.Comment?.Trim(), Name = draft.Name?.Trim(),
             Submission = submission,
-            Tasks = [new() { DueAt = options.Schedule.Deadline(now) }],
+            Tasks = [new() { DueAt = await store.Deadline(options.Schedule, now, ct), CreatedAt = now }],
             Events = [new() { Kind = "web_request_accepted", OccurredAt = now, Version = 1, ResultStatus = "new" }]
         };
         var winner = await store.Save(request, ct);

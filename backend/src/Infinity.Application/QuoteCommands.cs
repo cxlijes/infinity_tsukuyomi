@@ -9,7 +9,14 @@ public interface IMasterCommand : IBookingCommand
 public record StartVisit(int Version, Guid VisitId, int VisitVersion, Guid VehicleId, int VehicleVersion,
     bool VehicleChecked, bool AuthorityChecked, bool Safe, int? QuoteNumber, bool MaterialsReady) : IMasterCommand;
 public record RecordInspection(int Version, Guid VisitId, int VisitVersion, string? Findings,
-    string? Recommendation, bool? Feasible, Guid? Corrects, string? Reason) : IMasterCommand;
+    string? Recommendation, bool? Feasible, Guid? Corrects, string? Reason,
+    int? PreservesQuoteNumber = null) : IMasterCommand;
+public record StopWork(int Version, Guid VisitId, int VisitVersion, string? Reason,
+    bool ClientAgreed, bool ConsequencesSettled) : IBookingCommand;
+public record ReturnStopped(int Version, Guid VisitId, int VisitVersion, string? Performed,
+    bool Safe, bool RecipientChecked) : IMasterCommand;
+public record AdvanceStage(int Version, Guid VisitId, int VisitVersion, int StageIndex,
+    bool Confirmed) : IMasterCommand;
 public record WorkControl(int Version, Guid VisitId, int VisitVersion, int QuoteNumber, string? Result,
     bool? Passed) : IMasterCommand;
 

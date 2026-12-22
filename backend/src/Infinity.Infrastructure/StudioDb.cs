@@ -28,12 +28,33 @@ public sealed class StudioDb(DbContextOptions<StudioDb> options) : IdentityUserC
     public DbSet<InspectionReport> InspectionReports => Set<InspectionReport>();
     public DbSet<Quote> Quotes => Set<Quote>();
     public DbSet<WorkRecord> WorkRecords => Set<WorkRecord>();
+    public DbSet<JobPhoto> Photos => Set<JobPhoto>();
+    public DbSet<PhotoGrant> PhotoGrants => Set<PhotoGrant>();
+    public DbSet<Delivery> Deliveries => Set<Delivery>();
+    public DbSet<MessageAttempt> Attempts => Set<MessageAttempt>();
+    public DbSet<ServiceRule> ServiceRules => Set<ServiceRule>();
+    public DbSet<StudioDay> StudioDays => Set<StudioDay>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);
         model.ConfigureCalendar();
+        model.Entity<InspectionShift>().HasOne<InspectionShift>().WithMany().HasForeignKey(s => s.ResumeShiftId)
+            .OnDelete(DeleteBehavior.Restrict);
         model.ConfigureQuotes();
+        model.Entity<ServiceRule>().HasIndex(r => new { r.ServiceId, r.Revision }).IsUnique();
+        model.Entity<ServiceRule>().HasOne<Service>().WithMany().HasForeignKey(r => r.ServiceId);
+        model.Entity<StudioDay>().HasKey(r => new { r.Date, r.Revision });
+        model.Entity<JobPhoto>().HasOne<InspectionPlan>().WithMany().HasForeignKey(p => p.PlanId);
+        model.Entity<JobPhoto>().HasIndex(p => p.DeleteAt);
+        model.Entity<PhotoGrant>().HasOne<JobPhoto>().WithMany().HasForeignKey(g => g.PhotoId);
+        model.Entity<Delivery>().HasIndex(d => d.Key).IsUnique();
+        model.Entity<Delivery>().HasIndex(d => new { d.Status, d.DueAt });
+        model.Entity<Delivery>().HasOne<StudioRequest>().WithMany().HasForeignKey(d => d.RequestId);
+        model.Entity<MessageAttempt>().HasOne<Delivery>().WithMany().HasForeignKey(a => a.DeliveryId);
+        model.Entity<StudioRequest>().HasIndex(r => r.RestoresId).IsUnique();
+        model.Entity<StudioRequest>().HasOne<StudioRequest>().WithMany().HasForeignKey(r => r.RestoresId)
+            .OnDelete(DeleteBehavior.Restrict);
         model.Entity<StaffUser>().Property(u => u.Role).HasConversion<string>();
         model.Entity<StaffSession>().HasOne<StaffUser>().WithMany().HasForeignKey(s => s.UserId);
         model.Entity<StaffSession>().HasIndex(s => s.ExpiresAt);

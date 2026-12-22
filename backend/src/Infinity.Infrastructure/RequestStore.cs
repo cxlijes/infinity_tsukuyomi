@@ -5,11 +5,17 @@ using Npgsql;
 
 namespace Infinity.Infrastructure;
 
-public sealed class RequestStore(StudioDb db) : IRequestStore
+public sealed class RequestStore(StudioDb db, TimeProvider clock) : IRequestStore
 {
-    public Task<Service[]> Catalog(CancellationToken ct) =>
-        db.Services.AsNoTracking().Include(s => s.Variants.OrderBy(v => v.Position))
-            .OrderBy(s => s.Position).ToArrayAsync(ct);
+    public Task<Service[]> Catalog(CancellationToken ct) => db.CatalogAt(clock.GetUtcNow(), ct);
+
+    public async Task<DateTimeOffset> Deadline(ReplySchedule schedule, DateTimeOffset accepted, CancellationToken ct)
+    {
+        var local = TimeZoneInfo.ConvertTime(accepted, TimeZoneInfo.FindSystemTimeZoneById(schedule.TimeZone));
+        var date = DateOnly.FromDateTime(local.DateTime);
+        var day = await db.StudioDays.Where(d => d.Date == date).OrderByDescending(d => d.Revision).FirstOrDefaultAsync(ct);
+        return day == null ? schedule.Deadline(accepted) : accepted.AddHours(day.Covers(local, local) ? 1 : 24);
+    }
 
     public Task<Submission?> Find(string attempt, CancellationToken ct) =>
         db.Submissions.AsNoTracking().SingleOrDefaultAsync(s => s.AttemptHash == attempt, ct);

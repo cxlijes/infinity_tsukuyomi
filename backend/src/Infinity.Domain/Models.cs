@@ -2,6 +2,8 @@ namespace Infinity.Domain;
 
 public sealed class Service
 {
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public string Mode { get; set; } = "bookable";
     public required string Id { get; init; }
     public required string Name { get; init; }
     public int Position { get; init; }
@@ -21,6 +23,10 @@ public sealed class Variant
 
 public sealed class StudioRequest
 {
+    public bool IsTest { get; set; }
+    public DateTimeOffset? RedactedAt { get; set; }
+    public long? RestoresId { get; set; }
+    public DateTimeOffset? ConsentWithdrawnAt { get; set; }
     public long Id { get; init; }
     public string GroupCode { get; init; } = "main";
     public Guid? AssignedManagerId { get; set; }
@@ -52,6 +58,7 @@ public sealed class StudioRequest
 
 public sealed class ContactTask
 {
+    public DateTimeOffset? CreatedAt { get; init; }
     public Guid? AssignedManagerId { get; set; }
     public long Id { get; init; }
     public long RequestId { get; init; }

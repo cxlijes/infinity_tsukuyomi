@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
+[assembly: CollectionBehavior(MaxParallelThreads = 3)]
+
 namespace Infinity.Tests;
 
 public abstract class ApiTest : IAsyncLifetime

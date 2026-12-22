@@ -25,6 +25,15 @@ internal sealed class QuoteOperations(StudioDb db, IConfiguration config)
                       select report.Feasible ? (Guid?)report.Id : null).FirstOrDefaultAsync(ct);
     }
 
+    public async Task<bool> Applicable(StudioRequest request, Quote quote, CancellationToken ct)
+    {
+        var current = await CurrentReport(request, ct);
+        if (current == null) return false;
+        if (current == quote.ReportId) return true;
+        return quote.Status == "accepted" && await db.InspectionReports.AnyAsync(r =>
+            r.Id == current && r.PreservesQuoteNumber == quote.Number && r.Feasible, ct);
+    }
+
     private bool Authorized(string? currency, decimal total) =>
         currency is { Length: 3 } && currency.All(c => c is >= 'A' and <= 'Z') &&
         currency == config["Quotes:Currency"] &&
@@ -43,6 +52,7 @@ internal sealed class QuoteOperations(StudioDb db, IConfiguration config)
             .Include(p => p.Shift).ToListAsync(ct);
         var held = booked.SingleOrDefault(p => p.Status == "held");
         var visit = booked.SingleOrDefault(p => p.Status != "held");
+        if (visit?.StopRequestedAt != null) return new(null, "RETURN_REQUIRED");
         switch (input)
         {
             case IssueQuote issue:

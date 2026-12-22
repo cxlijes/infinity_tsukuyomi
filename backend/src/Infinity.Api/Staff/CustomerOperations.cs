@@ -31,7 +31,7 @@ internal sealed class CustomerOperations(StudioDb db, AccessLog log, TimeProvide
 
         // Take locks in the same order even when two managers link in opposite directions.
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        if (input is EditVehicle) await db.LockCalendar(ct);
+        if (input is EditVehicle or TakeRequest or EditCustomer) await db.LockCalendar(ct);
         var requests = await db.Requests.FromSql($"""
             SELECT * FROM "Requests" WHERE "Id" IN ({id}, {sourceId}) AND "GroupCode" = {group}
             ORDER BY "Id" FOR UPDATE
@@ -49,6 +49,8 @@ internal sealed class CustomerOperations(StudioDb db, AccessLog log, TimeProvide
         }
 
         if (request == null || source == null) return await Reject(404, "NOT_FOUND");
+        if (request.ConsentWithdrawnAt != null || source.ConsentWithdrawnAt != null)
+            return await Reject(409, "CONSENT_WITHDRAWN");
         if (input is TakeRequest && request.AssignedManagerId is Guid owner && owner != manager)
             return await Reject(409, "ALREADY_ASSIGNED");
         if (input is not TakeRequest && (request.AssignedManagerId != manager || source.AssignedManagerId != manager))
@@ -58,6 +60,7 @@ internal sealed class CustomerOperations(StudioDb db, AccessLog log, TimeProvide
         if (previous != null)
         {
             if (previous.PayloadHash != hash) return await Reject(409, "IDEMPOTENCY_CONFLICT");
+            http.Response.Headers["X-Result-Current"] = previous.RequestVersion == request.Version ? "true" : "false";
             return Receipt(previous);
         }
         if (input.Version != request.Version) return await Reject(409, "VERSION_CONFLICT");
@@ -85,6 +88,8 @@ internal sealed class CustomerOperations(StudioDb db, AccessLog log, TimeProvide
         switch (input)
         {
             case TakeRequest:
+                if (!await db.Users.AnyAsync(u => u.Id == manager && u.Enabled &&
+                    u.Role == StaffRole.Manager && u.GroupCode == group, ct)) return await Reject(403, "ACCESS_DENIED");
                 if (request.Status != "new" || request.AssignedManagerId != null)
                     return await Reject(409, "ALREADY_ASSIGNED");
                 var task = await db.ContactTasks.SingleAsync(t => t.RequestId == id && t.Kind == "first_contact", ct);
