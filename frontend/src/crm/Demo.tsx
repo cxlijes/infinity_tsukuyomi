@@ -27,6 +27,7 @@ function Part({ item }: { item: Element }) {
     case 'box':
       return (
         <i
+          className={item[3] === 1440 && item[7] < 1 ? 'crm-backdrop' : undefined}
           style={{
             ...style,
             width: item[3],
@@ -94,6 +95,7 @@ export default function Demo({ page }: { page: number }) {
   const go = useNavigate()
   const [width, resize] = useState(() => document.documentElement.clientWidth)
   const [menu, show] = useState(false)
+  const [original, setOriginal] = useState(() => sessionStorage.getItem('crm-demo-original') === '1')
   const [panel, setPanel] = useState(0)
   useEffect(() => {
     function key(e: KeyboardEvent) {
@@ -119,7 +121,12 @@ export default function Demo({ page }: { page: number }) {
   const scene = scenes[current - 1]!
   const w = index < 0 ? 1440 : 390,
     h = index < 0 ? 910 : 822
-  const scale = width / w
+  const desktop = width >= 1021
+  const compact = desktop && !original
+  const frameWidth = compact ? Math.min(width, 1260, Math.max(1120, width * 0.875)) : width
+  const scale = frameWidth / w
+  const header = 76 * scale + 'px'
+  const background = current >= 100 ? '#dfdfdb' : `linear-gradient(#080808 ${header}, #f3f3f1 ${header})`
   const shift = index < 0 ? 0 : 87 + 438 * (index % 3)
   const login = [1, 2, 6].includes(page)
   const targets = scene.links.filter(([x, y]) => !(current === 8 && x < 500 && y === 195))
@@ -133,7 +140,10 @@ export default function Demo({ page }: { page: number }) {
   if (current === 100)
     targets.push([107, 610, 350, 48, 12, 'Открыть'], [107, 794, 350, 48, 14, 'Взять в работу'])
   return (
-    <section aria-label={'Демо CRM · ' + scene.title} className="crm-demo">
+    <section
+      aria-label={'Демо CRM · ' + scene.title}
+      className={compact ? 'crm-demo crm-compact' : 'crm-demo'}
+    >
       <title>{'Демо · ' + scene.title}</title>
       {login ? (
         <Login
@@ -144,8 +154,16 @@ export default function Demo({ page }: { page: number }) {
           }
         />
       ) : (
-        <div style={{ height: h * scale, overflow: 'hidden' }}>
-          <div className="crm-scene" style={{ width: w, height: h, transform: 'scale(' + scale + ')' }}>
+        <div className="crm-frame" style={{ height: h * scale, background }}>
+          <div
+            className="crm-scene"
+            style={{
+              width: w,
+              height: h,
+              marginLeft: (width - frameWidth) / 2,
+              transform: 'scale(' + scale + ')',
+            }}
+          >
             <div className="crm-sheet" style={{ left: -shift, top: index < 0 ? 0 : -44 }}>
               {scene.nodes.map(
                 (item, k) =>
@@ -194,6 +212,19 @@ export default function Demo({ page }: { page: number }) {
               ))}
             </select>
           </label>
+          {desktop && (
+            <label className="crm-scale">
+              <input
+                type="checkbox"
+                checked={original}
+                onChange={(e) => {
+                  setOriginal(e.target.checked)
+                  sessionStorage.setItem('crm-demo-original', e.target.checked ? '1' : '0')
+                }}
+              />
+              Исходный масштаб
+            </label>
+          )}
           {phone &&
             page >= 100 &&
             [0, 1, 2].map((i) => (

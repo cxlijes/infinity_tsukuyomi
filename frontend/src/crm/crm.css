@@ -151,8 +151,35 @@
 .crm-login.expired button {
   font-size: 17px;
 }
+@media (min-width: 1021px) {
+  .crm-app,
+  .crm > .crm-login section,
+  .crm-compact .crm-login section {
+    zoom: 0.875;
+  }
+  .crm > .crm-login,
+  .crm-compact .crm-login {
+    min-height: max(650px, 100dvh);
+  }
+  .crm > .crm-login section,
+  .crm-compact .crm-login section {
+    margin-left: 7.5vw;
+  }
+}
 .crm-demo {
   min-height: 100dvh;
+}
+.crm-frame {
+  overflow: hidden;
+}
+.crm-compact .crm-frame {
+  min-height: 100dvh;
+}
+.crm-compact .crm-scene:has(.crm-backdrop) {
+  overflow: visible;
+}
+.crm-compact .crm-backdrop {
+  box-shadow: 0 0 0 150vmax #080808;
 }
 .crm-scene {
   position: relative;
@@ -245,6 +272,11 @@
 }
 .crm-picker label {
   min-width: 0;
+}
+.crm-picker .crm-scale {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 .crm-top {
   background: #080808;

@@ -29,6 +29,10 @@ with sync_playwright() as pw, pymupdf.open(args.pdf) as pdf:
     root = args.site.rstrip("/") + "/crm/demo/"
     page.goto(root + "1", wait_until="networkidle")
     page.get_by_role("button", name="Войти", exact=True).wait_for()
+    # Compare at the PDF's native scale, independent of the compact desktop default.
+    page.keyboard.press("m")
+    page.locator(".crm-scale input").check()
+    page.keyboard.press("Escape")
     scores = []
     for number, sheet in enumerate(pdf, 1):
         if number > 1:
