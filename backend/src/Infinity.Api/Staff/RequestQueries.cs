@@ -56,9 +56,16 @@ internal sealed class RequestQueries(StudioDb db, AccessLog log, TimeProvider cl
             query = query.Where(r => r.GroupCode == group &&
                 (r.AssignedManagerId == manager || (r.AssignedManagerId == null && r.Status == "new")));
         }
+        var now = clock.GetUtcNow();
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        if (filter.OverdueOnly == true)
+            query = query.Where(r => r.Tasks.Any(t => t.Status == "open" && t.DueAt < now));
+        var totals = await query.GroupBy(r => r.Status)
+            .Select(g => new { status = g.Key, count = g.Count() }).ToDictionaryAsync(x => x.status, x => x.count, ct);
+        var fresh = totals.GetValueOrDefault("new");
+        var inProgress = totals.GetValueOrDefault("in_progress");
         query = filter.Status == null ? query.Where(r => r.Status != "closed") :
             query.Where(r => r.Status == filter.Status);
-        var now = clock.GetUtcNow();
         var warn = WarningUntil(config, now);
         var opening = await NextOpening(db, options.Schedule, now, ct);
         var rows = from r in query
@@ -74,15 +81,16 @@ internal sealed class RequestQueries(StudioDb db, AccessLog log, TimeProvider cl
                        beforeNextShift = t != null && t.Kind == "first_contact" && t.DueAt >= now && t.DueAt < opening,
                        overdue = (DateTimeOffset?)t.DueAt < now
                    };
-        if (filter.OverdueOnly == true) rows = rows.Where(r => r.overdue);
         var limit = filter.Limit ?? 30;
         var page = await rows.OrderByDescending(r => r.overdue).ThenBy(r => r.dueAt)
             .ThenByDescending(r => r.closedAt).ThenBy(r => r.AcceptedAt).ThenBy(r => r.requestId)
             .Skip(filter.Offset ?? 0).Take(limit + 1).ToListAsync(ct);
         log.Add(actor, "queue_read", true, reason: reason);
         await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
         return Results.Ok(new
         {
+            counts = new { active = fresh + inProgress, @new = fresh, in_progress = inProgress, closed = totals.GetValueOrDefault("closed") },
             hasMore = page.Count > limit,
             items = page.Take(limit).Select(r => new
             {

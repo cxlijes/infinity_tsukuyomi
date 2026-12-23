@@ -107,13 +107,27 @@ export function QuoteList() {
 }
 export function HandoverList() {
   const [offset, move] = useState(0)
-  const { value, status } = useLoad(
-    () => api('GET /handovers', undefined, { query: { offset: String(offset) } }),
-    String(offset),
-  )
+  const [filter, choose] = useState('today')
+  const query = { offset: String(offset), ...(filter ? { status: filter } : {}) }
+  const { value, status } = useLoad(() => api('GET /handovers', undefined, { query }), JSON.stringify(query))
   return (
     <>
       <Title path="Выдача">Выдача автомобилей</Title>
+      <Filters
+        options={{
+          today: 'Сегодня',
+          pending: 'Ждут проверки',
+          ready: 'К выдаче',
+          delivered: 'Выданы',
+          returned: 'Возвращены',
+          '': 'Все',
+        }}
+        current={filter}
+        choose={(key) => {
+          choose(key)
+          move(0)
+        }}
+      />
       {status}
       {value && (
         <List
@@ -122,9 +136,9 @@ export function HandoverList() {
           more={value.hasMore}
           move={move}
         >
-          {value.items.map((p, i) => (
+          {value.items.map((p) => (
             <Link
-              key={i}
+              key={p.planId}
               to={
                 '/crm/requests/' + p.requestId + (p.finishedAt && !p.closed && !p.abortReason ? '/close' : '')
               }
@@ -140,7 +154,7 @@ export function HandoverList() {
                     ? 'Выдан'
                     : p.stopRequestedAt
                       ? 'Работы остановлены'
-                      : p.control === 'passed'
+                      : p.state === 'ready'
                         ? 'Готов к выдаче'
                         : p.control === 'defect'
                           ? 'Есть замечание'

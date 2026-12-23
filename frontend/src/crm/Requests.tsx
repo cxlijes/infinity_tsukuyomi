@@ -48,7 +48,7 @@ export function Requests() {
             }}
           >
             {title}
-            {key === filter && value && !value.hasMore && !offset ? '   ' + value.items.length : ''}
+            {value && '   ' + value.counts[key || 'active']}
           </button>
         ))}
         <label className="crm-check">
@@ -438,7 +438,11 @@ function History({ r, notes }: { r: Detail; notes: boolean }) {
 }
 export function CustomerSearch() {
   const [duplicates, toggle] = useState(false)
-  const [rows, set] = useState<Pick<Row, 'requestId' | 'status' | 'version' | 'acceptedAt'>[]>()
+  type Match = Pick<Row, 'requestId' | 'status' | 'version' | 'acceptedAt'> & {
+    serviceId?: string | null
+    model?: string | null
+  }
+  const [rows, set] = useState<Match[]>()
   const go = useNavigate()
   return (
     <>
@@ -493,6 +497,9 @@ export function CustomerSearch() {
               }}
             >
               № {r.requestId}　{stamp(r.acceptedAt)}　{label(r.status)}
+              {r.serviceId !== undefined && (
+                <small>{[r.model, service(r.serviceId)].filter(Boolean).join(' · ')}</small>
+              )}
             </Form>
           ))}
         </div>

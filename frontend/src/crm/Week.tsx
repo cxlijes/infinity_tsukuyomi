@@ -36,7 +36,10 @@ export function Planner() {
   const first = week ? shiftDay(day, -((new Date(day + 'T12:00').getDay() + 6) % 7)) : day
   const days = Array.from({ length: week ? 7 : 1 }, (_, i) => shiftDay(first, i))
   const { value, status } = useLoad(
-    () => Promise.all(days.map((date) => api('GET /calendar', undefined, { query: { date } }))),
+    async () =>
+      week
+        ? api('GET /calendar/week', undefined, { query: { date: first } })
+        : [await api('GET /calendar', undefined, { query: { date: first } })],
     days.join(),
   )
   const rows = value?.map((row, i) => lanes(row.entries, days[i]!)) ?? []

@@ -92,9 +92,22 @@ type Task = {
   hoursBefore: number
   dueAt: string
 }
-type Queue = { items: Row[]; hasMore: boolean }
+type Queue = Page<Row> & { counts: Record<string, number> }
+type Ratio = { count: number; total: number; share: number | null }
 type Page<T> = { items: T[]; hasMore: boolean }
 interface Responses {
+  'GET /tasks/contacts': Page<{
+    id: number
+    requestId: number
+    kind: string
+    status: string
+    replyVia: string
+    dueAt: string
+    nextAttemptAt: string | null
+    finishedAt: string | null
+    overdue: boolean
+    contactAvailable: boolean
+  }> & { counts: Record<string, number> }
   'GET /audit': Page<{
     id: number
     at: string
@@ -112,6 +125,8 @@ interface Responses {
     }
   >
   'GET /handovers': Page<{
+    planId: string
+    state: 'pending' | 'ready' | 'delivered' | 'returned'
     requestId: number
     vehicle: string | null
     bay: string
@@ -136,13 +151,16 @@ interface Responses {
   'POST /customers/candidates': (Pick<Row, 'version' | 'acceptedAt' | 'status' | 'intent'> & { id: number })[]
   'POST /customers/search': {
     maskedPhone: string
-    requests: Pick<Row, 'requestId' | 'version' | 'acceptedAt' | 'status'>[]
+    requests: (Pick<Row, 'requestId' | 'version' | 'acceptedAt' | 'status' | 'serviceId'> & {
+      model: string | null
+    })[]
   }
   'GET /calendar': {
     zone: string
-    entries: { version: number; plan: Plan }[]
+    entries: { version: number; plan: Plan; serviceId: string | null; model: string | null }[]
     shifts: (Omit<Slot, 'shiftId'> & { id: string })[]
   }
+  'GET /calendar/week': Responses['GET /calendar'][]
   'GET /calendar/tasks': {
     calls: Task[]
     arrange: Task[]
@@ -174,6 +192,11 @@ interface Responses {
     inspections: { inspection: { reports: { findings: string; recommendation: string }[] } }[]
   }
   'GET /reports': {
+    onTime: Ratio
+    bookings: Ratio
+    works: Ratio
+    completedVisits: number
+    noShows: Ratio
     requests: number
     overdue: number
     unanswered: number

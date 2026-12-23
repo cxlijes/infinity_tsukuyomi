@@ -343,6 +343,7 @@ export interface StaffRoutes {
   'GET /auth/me': undefined
   'GET /calendar': undefined
   'GET /calendar/tasks': undefined
+  'GET /calendar/week': undefined
   'GET /changes': undefined
   'GET /deliveries': undefined
   'GET /employees': undefined
@@ -360,6 +361,7 @@ export interface StaffRoutes {
   'GET /requests/{id}/quotes': undefined
   'GET /requests/{id}/slots': undefined
   'GET /requests/{id}/visits/{visitId}': undefined
+  'GET /tasks/contacts': undefined
   'POST /auth/login': Login
   'POST /auth/logout': undefined
   'POST /auth/password': PasswordChange

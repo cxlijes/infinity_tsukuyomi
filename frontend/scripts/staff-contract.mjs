@@ -31,6 +31,8 @@ const routes = {
   'PUT /services/{serviceId}/policy': 'ServicePolicy',
   'PUT /calendar/days/{date}': 'DayPolicy',
   'GET /calendar': '',
+  'GET /calendar/week': '',
+  'GET /tasks/contacts': '',
   'GET /calendar/tasks': '',
   'POST /calendar/shifts': 'PublishShift',
   'POST /calendar/blocks': 'BlockResource',

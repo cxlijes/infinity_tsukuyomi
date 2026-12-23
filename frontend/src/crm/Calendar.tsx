@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, type Profile, type Plan } from './api'
-import { Check, Form, Title, Field, useLoad, str, date, time, stamp, label, instant } from './shared'
+import { Check, Form, Title, Field, useLoad, str, date, time, stamp, label, instant, service } from './shared'
 import { dayName, shiftDay } from './Week'
 import { VehicleCover } from './shared'
 import { Schedule } from './Management'
@@ -35,7 +35,7 @@ export function Calendar({ user, part }: { user: Profile; part: string }) {
       {value && (
         <>
           {!rows?.length && <p>На эту дату визитов нет</p>}
-          {rows?.map(({ plan: p }) => {
+          {rows?.map(({ plan: p, serviceId, model }) => {
             const canOpen = master ? ['confirmed', 'arrived', 'completed'].includes(p.status) : !director
             const line = (
               <>
@@ -44,6 +44,9 @@ export function Calendar({ user, part }: { user: Profile; part: string }) {
                 </strong>
                 <span>
                   № {p.requestId}　{label(p.purpose)}
+                  {master && (
+                    <small>{[model, serviceId && service(serviceId)].filter(Boolean).join(' · ')}</small>
+                  )}
                   <small>{p.bay}</small>
                 </span>
                 <span>
@@ -395,31 +398,58 @@ function VisitActions({ visit, version, refresh }: { visit: Plan; version: numbe
 
 function ContactTasks() {
   const [offset, page] = useState(0)
+  const [filter, select] = useState('open')
+  const query = { offset: String(offset), status: filter }
   const { value, status } = useLoad(
-    () => api('GET /requests', undefined, { query: { offset: String(offset), limit: '50' } }),
-    String(offset),
+    () => api('GET /tasks/contacts', undefined, { query }),
+    JSON.stringify(query),
   )
   return (
     <>
       <h2>Связаться с клиентом</h2>
+      <div className="crm-tabs">
+        {Object.entries({ open: 'Открытые', overdue: 'Просроченные', completed: 'Завершённые' }).map(
+          ([key, title]) => (
+            <button
+              key={key}
+              aria-pressed={key === filter}
+              onClick={() => {
+                select(key)
+                page(0)
+              }}
+            >
+              {title}
+              {value && ' ' + value.counts[key]}
+            </button>
+          ),
+        )}
+      </div>
       {status}
-      {value?.items
-        .filter((t) => t.dueAt)
-        .map((t) => (
-          <Link
-            className="crm-list"
-            key={t.requestId}
-            to={t.assignedManagerId ? '/crm/requests/' + t.requestId + '/call' : '/crm/requests'}
-          >
-            <strong className={t.overdue ? 'urgent' : ''}>{stamp(t.dueAt!)}</strong>
-            <span>№ {t.requestId}</span>
-            <span>{t.assignedManagerId ? 'Позвонить' : 'К очереди'}　→</span>
-          </Link>
-        ))}
-      {value && !value.items.some((t) => t.dueAt) && 'Задач нет'}
+      {value?.items.map((t) => (
+        <Link
+          className="crm-list"
+          key={t.id}
+          to={
+            '/crm/requests/' + t.requestId + (t.finishedAt ? '' : t.contactAvailable ? '/call' : '/customer')
+          }
+        >
+          <strong className={t.overdue ? 'urgent' : ''}>
+            {stamp(t.finishedAt ?? t.dueAt)}
+            {t.nextAttemptAt && <small>Повторить {stamp(t.nextAttemptAt)}</small>}
+          </strong>
+          <span>
+            № {t.requestId}
+            <small>{label(t.kind)}</small>
+          </span>
+          <span>
+            {t.finishedAt ? 'Открыть' : t.contactAvailable ? label(t.replyVia) : 'Проверить контакт'}　→
+          </span>
+        </Link>
+      ))}
+      {value && !value.items.length && 'Задач нет'}
       <div className="crm-actions">
-        {offset > 0 && <button onClick={() => page(offset - 50)}>Назад</button>}
-        {value?.hasMore && <button onClick={() => page(offset + 50)}>Далее</button>}
+        {offset > 0 && <button onClick={() => page(offset - 30)}>Назад</button>}
+        {value?.hasMore && <button onClick={() => page(offset + 30)}>Далее</button>}
       </div>
     </>
   )

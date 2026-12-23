@@ -10,7 +10,9 @@ internal static class CalendarEndpoints
     {
         var calendar = staff.MapGroup("/calendar");
         calendar.MapGet("/", (DateOnly date, ClaimsPrincipal actor, CalendarQueries queries, CancellationToken ct) =>
-            queries.Day(date, actor, ct));
+            queries.Calendar(date, false, actor, ct));
+        calendar.MapGet("/week", (DateOnly date, ClaimsPrincipal actor, CalendarQueries queries, CancellationToken ct) =>
+            queries.Calendar(date, true, actor, ct));
         calendar.MapGet("/tasks", (ClaimsPrincipal actor, CalendarQueries queries, CancellationToken ct) =>
             queries.Tasks(actor, ct)).RequireAuthorization(p => p.RequireRole(StaffSecurity.Manager));
         var setup = calendar.MapGroup("").RequireAuthorization(p => p.RequireRole(StaffSecurity.Director));

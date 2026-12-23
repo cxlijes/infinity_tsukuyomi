@@ -62,6 +62,16 @@ function Reports() {
             {value.unanswered}
             <small>Просрочено</small>
             {value.overdue}
+            <small>Первый ответ в срок</small>
+            {value.onTime.count} из {value.onTime.total}
+            <small>Подтвердили визит</small>
+            {value.bookings.count} из {value.bookings.total}
+            <small>Получили автомобиль</small>
+            {value.works.count} из {value.works.total}
+            <small>Неявки</small>
+            {value.noShows.count} из {value.noShows.total}
+            <small>Завершённые визиты</small>
+            {value.completedVisits}
             <p>
               <a className="crm-btn secondary" href="/crm/calendar">
                 Изменить график

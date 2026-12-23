@@ -38,10 +38,12 @@ internal static class CustomerEndpoints
         var group = actor.FindFirstValue("group");
         var manager = actor.EmployeeId();
         var rows = await db.Requests.Where(r => r.GroupCode == group && r.ConsentWithdrawnAt == null &&
-                (r.AssignedManagerId == null || r.AssignedManagerId == manager) &&
+                (r.AssignedManagerId == null && r.Status == "new" || r.AssignedManagerId == manager) &&
                 r.Contacts.Any(c => c.EndedAt == null && c.UnreachableAt == null && c.Phone == phone))
             .OrderByDescending(r => r.Id).Take(20)
-            .Select(r => new { requestId = r.Id, r.Version, r.Status, r.AcceptedAt })
+            .Select(r => new { requestId = r.Id, r.Version, r.Status, r.AcceptedAt, r.ServiceId,
+                model = r.AssignedManagerId == manager ?
+                    db.Vehicles.Where(v => v.Id == r.VehicleId).Select(v => v.Model).FirstOrDefault() : null })
             .ToListAsync(ct);
         log.Add(actor, "customer_search", true);
         await db.SaveChangesAsync(ct);

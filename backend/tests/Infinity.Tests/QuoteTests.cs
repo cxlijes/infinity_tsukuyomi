@@ -254,6 +254,7 @@ public class QuoteTests : CalendarApiTest
         await Seed("other", StaffRole.Manager);
         using var other = await SignedIn("other");
         var quotes = await Success(manager.GetAsync(Staff + "/quotes?status=offered"));
+        Assert.Equal("A4", quotes.GetProperty("items")[0].GetProperty("vehicle").GetString());
         Assert.Equal(id, quotes.GetProperty("items")[0].GetProperty("requestId").GetInt64());
         Assert.Empty((await Success(other.GetAsync(Staff + "/quotes"))).GetProperty("items").EnumerateArray());
         Assert.Equal(HttpStatusCode.Forbidden, (await technician.GetAsync(Staff + "/quotes")).StatusCode);
@@ -297,14 +298,29 @@ public class QuoteTests : CalendarApiTest
         clock.Now = time.AddMinutes(25);
         var control = new { version = 13, visitId, visitVersion = 3, quoteNumber = 1, result = "Дефект", passed = false };
         await Success(Post(technician, Root + "/visits/control", control));
+        var defects = await Success(manager.GetAsync(Staff + "/handovers?status=pending"));
+        Assert.Equal("defect", defects.GetProperty("items")[0].GetProperty("control").GetString());
         Assert.Equal(HttpStatusCode.Conflict, (await Release(14, 4)).StatusCode);
         await Success(Post(technician, Root + "/visits/control", control with
             { version = 14, visitVersion = 4, passed = true, result = "Устранено, проверено" }));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Release(15, 5, false)).StatusCode);
         var ready = await Success(manager.GetAsync(Staff + "/handovers"));
+        Assert.Equal("A4", ready.GetProperty("items")[0].GetProperty("vehicle").GetString());
         Assert.Equal("passed", ready.GetProperty("items")[0].GetProperty("control").GetString());
+        Assert.Equal("ready", ready.GetProperty("items")[0].GetProperty("state").GetString());
+        Assert.Empty((await Success(manager.GetAsync(Staff + "/handovers?status=pending"))).GetProperty("items").EnumerateArray());
         await Success(Release(15, 5));
+        var issued = await Success(manager.GetAsync(Staff + "/handovers?status=delivered"));
+        Assert.Equal("delivered", issued.GetProperty("items")[0].GetProperty("state").GetString());
+        Assert.Empty((await Success(manager.GetAsync(Staff + "/handovers?status=returned"))).GetProperty("items").EnumerateArray());
         await Success(Post(manager, Root + "/close", new { version = 16, confirmed = true, outcome = "completed" }));
+        var today = await Success(manager.GetAsync(Staff + "/handovers?status=today"));
+        Assert.Single(today.GetProperty("items").EnumerateArray());
+        var report = await Success(director.GetAsync(
+            $"{Staff}/reports?from={Day(clock.Now.AddDays(-1))}&until={Day(clock.Now.AddDays(1))}"));
+        Assert.Equal(1, report.GetProperty("works").GetProperty("count").GetInt32());
+        Assert.Equal(1, report.GetProperty("bookings").GetProperty("count").GetInt32());
+        Assert.Equal(2, report.GetProperty("completedVisits").GetInt32());
         Assert.Equal("fulfilled", (await db.Quotes.SingleAsync()).Status);
         Assert.Equal(4, await db.WorkRecords.CountAsync());
     }

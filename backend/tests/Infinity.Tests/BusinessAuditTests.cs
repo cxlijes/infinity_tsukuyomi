@@ -222,6 +222,10 @@ public class BusinessAuditTests : CalendarApiTest
         await Success(Post(technician,Root+"/visits/return",handover));
         Assert.Equal("terminated",(await db.Quotes.SingleAsync()).Status);
         Assert.True(await db.WorkRecords.AnyAsync(w=>w.Kind=="returned"));
+        var returned = await Success(manager.GetAsync(Staff + "/handovers?status=returned"));
+        Assert.Equal("returned", returned.GetProperty("items")[0].GetProperty("state").GetString());
+        var delivered = await Success(manager.GetAsync(Staff + "/handovers?status=delivered"));
+        Assert.Empty(delivered.GetProperty("items").EnumerateArray());
     }
 
     [Fact]
@@ -240,6 +244,7 @@ public class BusinessAuditTests : CalendarApiTest
         var report=await director.GetFromJsonAsync<JsonElement>(
             $"{Staff}/reports?from={Day(clock.Now)}&until={Day(clock.Now.AddDays(1))}");
         var sla=report.GetProperty("oneHour");
+        Assert.Equal(sla.GetRawText(), report.GetProperty("onTime").GetRawText());
         Assert.Equal(1,sla.GetProperty("count").GetInt32());
         Assert.Equal(2,sla.GetProperty("total").GetInt32());
         Assert.Equal(0.5,sla.GetProperty("share").GetDouble());

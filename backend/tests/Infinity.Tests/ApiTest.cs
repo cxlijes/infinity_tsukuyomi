@@ -1,7 +1,12 @@
+using System.Collections.Concurrent;
+using System.Xml.Linq;
 using Infinity.Infrastructure;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 [assembly: CollectionBehavior(MaxParallelThreads = 3)]
@@ -10,6 +15,14 @@ namespace Infinity.Tests;
 
 public abstract class ApiTest : IAsyncLifetime
 {
+    // Both the startup key-ring check and test cookies must stay inside the test host.
+    private sealed class TestKeys : IXmlRepository
+    {
+        private readonly ConcurrentQueue<XElement> keys = new();
+        public IReadOnlyCollection<XElement> GetAllElements() => keys.Select(k => new XElement(k)).ToArray();
+        public void StoreElement(XElement element, string friendlyName) => keys.Enqueue(new XElement(element));
+    }
+
     private readonly string schema = "test_" + Guid.NewGuid().ToString("N");
     private readonly string testDb = Environment.GetEnvironmentVariable("INFINITY_TEST_DB")
         ?? throw new InvalidOperationException("Set INFINITY_TEST_DB to a test PostgreSQL connection string.");
@@ -25,6 +38,8 @@ public abstract class ApiTest : IAsyncLifetime
         new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
         {
             b.UseEnvironment("Development");
+            b.ConfigureServices(services => services.AddDataProtection()
+                .AddKeyManagementOptions(options => options.XmlRepository = new TestKeys()));
             b.UseSetting("ConnectionStrings:Studio", connection);
             b.UseSetting("Intake:Open", open.ToString());
             b.UseSetting("Intake:ConsentRevision", "test-v1");

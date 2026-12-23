@@ -219,19 +219,19 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
             arrange = future.Where(c => !CallAllowed(c.dueAt) || c.dueAt <= now && !CallAllowed(now)), checks });
     }
 
-    internal async Task<IResult> Day(DateOnly date, ClaimsPrincipal actor, CancellationToken ct)
+    internal async Task<IResult> Calendar(DateOnly date, bool week, ClaimsPrincipal actor, CancellationToken ct)
     {
         if (studio.Zone == null) return NotConfigured();
         if (date.Year is < 2000 or >= 9999) return Results.BadRequest(new Failure("INVALID_DATE"));
-        var (lower, until) = Bounds(date);
+        var days = week ? 7 : 1;
+        var lower = studio.StartOfDay(date);
+        var until = studio.StartOfDay(date.AddDays(days));
         var master = actor.IsInRole(nameof(StaffRole.Master));
         var director = actor.IsInRole(StaffSecurity.Director);
         var employee = actor.EmployeeId();
         var groupCode = actor.FindFirstValue("group");
         var now = clock.GetUtcNow();
-        bool OnDate(DateTimeOffset start, DateTimeOffset end) =>
-            DateOnly.FromDateTime(studio.Local(start).DateTime) <= date &&
-            DateOnly.FromDateTime(studio.Local(end.AddTicks(-1)).DateTime) >= date;
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
         var shifts = await EnabledShifts().AsNoTracking().Where(s => s.StartsAt < until && s.EndsAt > lower &&
             (director || (s.GroupCode == groupCode && (!master || s.MasterId == employee)))).ToListAsync(ct);
         var rows = await (from p in db.Plans.AsNoTracking().Include(p => p.Shift)
@@ -241,25 +241,41 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
                                (!master && p.Status == "held" && p.ExpiresAt > now)) &&
                               (director || (r.GroupCode == groupCode &&
                                 (master ? p.Shift.MasterId == employee : r.AssignedManagerId == employee)))
-                          select new { plan = p, r.Version }).ToListAsync(ct);
+                          orderby p.StartsAt, p.Id
+                          select new
+                          {
+                              plan = p, r.Version,
+                              serviceId = director ? null : r.ServiceId,
+                              model = director || r.ConsentWithdrawnAt != null || p.Status == "completed" ? null :
+                                  db.Vehicles.Where(v => v.Id == r.VehicleId).Select(v => v.Model).FirstOrDefault()
+                          }).ToListAsync(ct);
         var blocks = await db.ResourceBlocks.AsNoTracking()
             .Where(b => b.StartsAt < until && b.EndsAt > lower).ToListAsync(ct);
-        log.Add(actor, "calendar_day", true, date.ToString("yyyy-MM-dd"));
+        log.Add(actor, week ? "calendar_week_read" : "calendar_day", true, date.ToString("yyyy-MM-dd"));
         await db.SaveChangesAsync(ct);
-        return Results.Ok(new
+        await tx.CommitAsync(ct);
+
+        object Day(DateOnly day)
         {
-            zone = studio.Zone,
-            shifts = shifts.Where(s => OnDate(s.StartsAt, s.EndsAt)).Select(s => new
+            var start = studio.StartOfDay(day);
+            var end = studio.StartOfDay(day.AddDays(1));
+            var daily = shifts.Where(s => s.StartsAt < end && s.EndsAt > start).ToArray();
+            return new
             {
-                s.Id, s.GroupCode, s.MasterId, s.Bay, s.Equipment, s.Purpose, stages = s.Steps(), s.ReplacesShiftId, s.ResumeShiftId,
-                startsAt = studio.Local(s.StartsAt),
-                endsAt = studio.Local(s.EndsAt), s.DurationMinutes, s.StepMinutes, s.SetupMinutes, s.CleanupMinutes
-            }),
-            blocks = blocks.Where(b => OnDate(b.StartsAt, b.EndsAt) &&
-                (director || shifts.Any(s => b.Overlaps(s, s.StartsAt, s.EndsAt)))),
-            entries = rows.Where(x => OnDate(x.plan.StartsAt, x.plan.EndsAt)).OrderBy(x => x.plan.StartsAt)
-                .Select(x => new { x.Version, plan = Describe(x.plan, now) })
-        });
+                date = day, zone = studio.Zone,
+                shifts = daily.Select(s => new
+                {
+                    s.Id, s.GroupCode, s.MasterId, s.Bay, s.Equipment, s.Purpose, stages = s.Steps(), s.ReplacesShiftId, s.ResumeShiftId,
+                    startsAt = studio.Local(s.StartsAt),
+                    endsAt = studio.Local(s.EndsAt), s.DurationMinutes, s.StepMinutes, s.SetupMinutes, s.CleanupMinutes
+                }),
+                blocks = blocks.Where(b => b.StartsAt < end && b.EndsAt > start &&
+                    (director || daily.Any(s => b.Overlaps(s, s.StartsAt, s.EndsAt)))),
+                entries = rows.Where(x => x.plan.StartsAt < end && x.plan.EndsAt > start)
+                    .Select(x => new { x.Version, x.serviceId, x.model, plan = Describe(x.plan, now) })
+            };
+        }
+        return week ? Results.Ok(Enumerable.Range(0, days).Select(i => Day(date.AddDays(i)))) : Results.Ok(Day(date));
     }
 
     private object Describe(InspectionPlan p, DateTimeOffset now) => new

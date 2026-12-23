@@ -37,6 +37,15 @@ public sealed class StudioTime
     public string? Zone => zone?.Id;
     public DateTimeOffset Local(DateTimeOffset utc) => TimeZoneInfo.ConvertTime(utc, zone!);
 
+    // At a clock change, use the first real instant of the studio's local day.
+    public DateTimeOffset StartOfDay(DateOnly date)
+    {
+        var local = date.ToDateTime(TimeOnly.MinValue);
+        while (zone!.IsInvalidTime(local)) local = local.AddMinutes(1);
+        var offset = zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local);
+        return new DateTimeOffset(local, offset).ToUniversalTime();
+    }
+
     public static DateTimeOffset? Parse(string? value)
     {
         if (value == null) return null;

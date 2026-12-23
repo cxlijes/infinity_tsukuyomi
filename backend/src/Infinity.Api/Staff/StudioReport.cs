@@ -14,16 +14,8 @@ internal static class StudioReport
         if (from.Year < 2000 || until.Year >= 9998 || until <= from || until.DayNumber - from.DayNumber > 31 ||
             depthDays is < 1 or > 365)
             return Results.BadRequest(new Failure("INVALID_PERIOD"));
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(studio.Zone);
-        DateTimeOffset Boundary(DateOnly date)
-        {
-            var time = date.ToDateTime(TimeOnly.MinValue);
-            while (zone.IsInvalidTime(time)) time = time.AddMinutes(1);
-            var offset = zone.IsAmbiguousTime(time) ? zone.GetAmbiguousTimeOffsets(time).Max() : zone.GetUtcOffset(time);
-            return new DateTimeOffset(time, offset).ToUniversalTime();
-        }
-        var start = Boundary(from);
-        var end = Boundary(until);
+        var start = studio.StartOfDay(from);
+        var end = studio.StartOfDay(until);
         var now = clock.GetUtcNow();
         var days = depthDays ?? 0;
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
@@ -76,6 +68,10 @@ internal static class StudioReport
             medianResponseMinutes = times.Length == 0 ? (double?)null :
                 (times[(times.Length - 1) / 2] + times[times.Length / 2]) / 2,
             oneHour = Sla(1), day = Sla(24),
+            onTime = Ratio(due.Count(r => r.answered <= r.deadline), due.Length),
+            bookings = Ratio(cohort.Count(r => r.booked), cohort.Length),
+            works = Ratio(cohort.Count(r => r.delivered), cohort.Length),
+            completedVisits = outcomes.Count(s => s == "completed"),
             sources = cohort.GroupBy(r => r.Source).Select(g => new
             {
                 source = g.Key, requests = g.Count(), bookings = Ratio(g.Count(r => r.booked), g.Count()),

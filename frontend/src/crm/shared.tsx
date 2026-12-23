@@ -89,6 +89,8 @@ export const labels: Record<string, string> = {
   technical_read: 'Просмотр визита',
   booking_read: 'Запись на визит',
   calendar_day: 'Просмотр календаря',
+  calendar_week_read: 'Просмотр недели',
+  contact_tasks_read: 'Просмотр задач по клиентам',
   calendar_tasks: 'Просмотр задач',
   audit_read: 'Просмотр журнала',
   studio_report: 'Отчёт студии',

@@ -60,6 +60,13 @@ public class RequestWorkflowTests : StaffApiTest
         await db.ContactTasks.Where(t => t.RequestId == late)
             .ExecuteUpdateAsync(q => q.SetProperty(t => t.DueAt, DateTimeOffset.UtcNow.AddMinutes(-1)));
         var page = await a.GetFromJsonAsync<JsonElement>(Queue + "?limit=1");
+        var counts = page.GetProperty("counts");
+        Assert.Equal(2, counts.GetProperty("active").GetInt32());
+        Assert.Equal(1, counts.GetProperty("new").GetInt32());
+        Assert.Equal(1, counts.GetProperty("in_progress").GetInt32());
+        var filtered = await a.GetFromJsonAsync<JsonElement>(Queue + "?overdueOnly=true&status=new");
+        Assert.Equal(1, filtered.GetProperty("counts").GetProperty("active").GetInt32());
+        Assert.Empty(filtered.GetProperty("items").EnumerateArray());
         Assert.True(page.GetProperty("hasMore").GetBoolean());
         var row = page.GetProperty("items")[0];
         Assert.Equal(late, row.GetProperty("requestId").GetInt64());
