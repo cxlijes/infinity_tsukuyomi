@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import { pages } from './src/site.ts'
 
 export default defineConfig({
+  server: { proxy: { '/api/v1': process.env.INFINITY_API ?? 'http://127.0.0.1:5080' } },
   css: {
     modules: {
       // Class names are shared across modules. Name related parts together, e.g. hero-image.

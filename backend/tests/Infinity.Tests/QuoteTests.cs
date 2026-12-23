@@ -247,6 +247,31 @@ public class QuoteTests : CalendarApiTest
     }
 
     [Fact]
+    public async Task CrmListsRespectAssignmentsAndRestrictAudit()
+    {
+        await Inspect();
+        await Success(Issue(8));
+        await Seed("other", StaffRole.Manager);
+        using var other = await SignedIn("other");
+        var quotes = await Success(manager.GetAsync(Staff + "/quotes?status=offered"));
+        Assert.Equal(id, quotes.GetProperty("items")[0].GetProperty("requestId").GetInt64());
+        Assert.Empty((await Success(other.GetAsync(Staff + "/quotes"))).GetProperty("items").EnumerateArray());
+        Assert.Equal(HttpStatusCode.Forbidden, (await technician.GetAsync(Staff + "/quotes")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await director.GetAsync(Staff + "/handovers")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await manager.GetAsync(Staff + "/audit")).StatusCode);
+        var audit = await Success(director.GetAsync(Staff + "/audit?filter=denied"));
+        Assert.NotEmpty(audit.GetProperty("items").EnumerateArray());
+        Assert.DoesNotContain(Phone, audit.GetRawText());
+        Assert.DoesNotContain("before", audit.GetRawText());
+        Assert.DoesNotContain("after", audit.GetRawText());
+        await Success(director.GetAsync(Staff + "/audit?filter=read"));
+        await Success(director.GetAsync(Staff + "/audit?filter=change"));
+        clock.Now = clock.Now.AddHours(1);
+        var pending = await Success(manager.GetAsync(Staff + "/quotes?status=offered"));
+        Assert.Empty(pending.GetProperty("items").EnumerateArray());
+    }
+
+    [Fact]
     public async Task WorkUsesApprovedScopeAndNeedsPassedControlAndActualDelivery()
     {
         await Inspect();
@@ -276,6 +301,8 @@ public class QuoteTests : CalendarApiTest
         await Success(Post(technician, Root + "/visits/control", control with
             { version = 14, visitVersion = 4, passed = true, result = "Устранено, проверено" }));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, (await Release(15, 5, false)).StatusCode);
+        var ready = await Success(manager.GetAsync(Staff + "/handovers"));
+        Assert.Equal("passed", ready.GetProperty("items")[0].GetProperty("control").GetString());
         await Success(Release(15, 5));
         await Success(Post(manager, Root + "/close", new { version = 16, confirmed = true, outcome = "completed" }));
         Assert.Equal("fulfilled", (await db.Quotes.SingleAsync()).Status);

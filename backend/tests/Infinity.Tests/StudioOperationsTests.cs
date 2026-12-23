@@ -201,10 +201,16 @@ public class StudioOperationsTests : CalendarApiTest
         Assert.Equal(HttpStatusCode.UnprocessableEntity,
             (await Post(director,grants,permission with {authorized=false})).StatusCode);
         var grant=(await Success(Post(director,grants,permission))).GetProperty("id").GetGuid();
+        var list = $"{photos}/list/{planId}";
+        var review = new { reason = "quality_review" };
+        var visible = await Success(Post(director, list, review));
+        Assert.Equal(grant, visible[0].GetProperty("grants")[0].GetProperty("id").GetGuid());
+        Assert.False((await Success(Post(manager, list, new { })))[0].TryGetProperty("grants", out _));
         var path=$"{photos}/permissions/{grant}";
         Assert.Equal(HttpStatusCode.NotFound,(await Post(director,path+"/publication/social",new {})).StatusCode);
         (await Post(director,path+"/publication/website",new {})).EnsureSuccessStatusCode();
         await Success(Post(director,path+"/revoke",new {}));
+        Assert.Empty((await Success(Post(director, list, review)))[0].GetProperty("grants").EnumerateArray());
         Assert.Equal(HttpStatusCode.NotFound,(await Post(director,path+"/publication/website",new {})).StatusCode);
         await Success(Post(director,Path(id)+"/privacy",new {version=6,reason="withdrawn",confirmed=true}));
         Assert.False(await db.Photos.AnyAsync());

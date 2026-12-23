@@ -14,6 +14,7 @@ const screens: Partial<Record<keyof typeof pages, string>> = {
 
 export default [
   index('pages/Home.tsx'),
+  route('crm/*', 'crm/Crm.tsx'),
   ...(Object.keys(pages) as (keyof typeof pages)[]).map(path => {
     const screen = path in services ? 'Service' : path in projects ? 'Project' : screens[path]
     if (!screen) throw new Error('Missing screen for ' + path)

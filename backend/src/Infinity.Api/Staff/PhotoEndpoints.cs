@@ -101,8 +101,16 @@ internal static class PhotoEndpoints
         await db.SaveChangesAsync(ct);
         if (!ok) return Results.NotFound(new Failure("NOT_FOUND"));
         var now = clock.GetUtcNow();
-        return Results.Ok(await db.Photos.Where(p => p.PlanId == planId && p.DeleteAt > now)
-            .Select(p => new { p.Id, p.Purpose, p.CreatedAt, p.DeleteAt, p.MediaType }).ToListAsync(ct));
+        var photos = db.Photos.Where(p => p.PlanId == planId && p.DeleteAt > now);
+        if (actor.IsInRole(StaffSecurity.Director))
+            return Results.Ok(await photos.Select(p => new
+            {
+                p.Id, p.Purpose, p.CreatedAt, p.DeleteAt, p.MediaType,
+                grants = db.PhotoGrants.Where(g => g.PhotoId == p.Id && g.RevokedAt == null && g.Until > now)
+                    .Select(g => new { g.Id, g.Channel, g.Until }).ToList()
+            }).ToListAsync(ct));
+        return Results.Ok(await photos.Select(p => new { p.Id, p.Purpose, p.CreatedAt, p.DeleteAt, p.MediaType })
+            .ToListAsync(ct));
     }
 
     private static async Task<IResult> Read(Guid photoId, ContactReason input, StudioDb db, ClaimsPrincipal actor,

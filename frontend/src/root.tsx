@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Links, Meta, Outlet, Scripts, ScrollRestoration } from 'react-router'
+import { useMatch, Links, Meta, Outlet, Scripts, ScrollRestoration } from 'react-router'
 import '@fontsource-variable/montserrat'
 import './theme.css'
 import { Header, Footer } from './ui/Shell'
@@ -27,6 +27,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
 export default function App() {
   const booking = useBookingState()
+  if (useMatch('/crm/*')) return <Outlet />
   return (
     <>
       <a className="skip" href="#main">К содержанию</a>

@@ -17,6 +17,7 @@ internal static class StaffEndpoints
             .AddEndpointFilter(StaffSecurity.ValidateCsrf);
         var auth = staff.MapGroup("/auth");
         staff.MapCustomers();
+        staff.MapCrmLists();
         staff.MapRequests();
         staff.MapCalendar();
         staff.MapStudio();
