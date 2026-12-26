@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode, type ComponentProps } from 'react'
+import { createContext, useContext, useState, useEffect, type ReactNode, type ComponentProps } from 'react'
 import { Link } from 'react-router'
 import { services } from '../site'
 import type { Profile } from './api'
@@ -15,6 +15,7 @@ export const menus = {
   Master: { calendar: 'Мои визиты', work: 'Работы', photos: 'Фотографии' },
   Director: {
     reports: 'Обзор',
+    queue: 'Заявки',
     calendar: 'График',
     services: 'Услуги',
     team: 'Команда',
@@ -112,6 +113,21 @@ export const labels: Record<string, string> = {
   PublishShift: 'Публикация смены',
   BlockResource: 'Блокировка ресурса',
   changes_read: 'Синхронизация',
+  deliveries_read: 'Очередь уведомлений',
+  delivery: 'Результат уведомления',
+  admission: 'Проблема при приёмке',
+  recipient: 'Проверить получателя',
+  return_pending: 'Согласовать возврат',
+  overrun: 'Задержка работ',
+  blocked: 'Ресурс заблокирован',
+  break: 'Перерыв',
+  maintenance: 'Обслуживание оборудования',
+  failure: 'Поломка',
+  absence: 'Отсутствие мастера',
+  pending: 'Ждёт звонка',
+  attempting: 'Звонок начат',
+  unknown: 'Исход неизвестен',
+  retry: 'Повторный звонок',
   consultation: 'Консультация',
   visit: 'Осмотр',
   dry: 'Сушка',
@@ -198,12 +214,14 @@ export const date = (offset = 0) => {
 export const str = (data: FormData, name: string) => String(data.get(name) ?? '').trim()
 export const instant = (data: FormData, name: string) =>
   data.get(name) ? new Date(str(data, name)).toISOString() : undefined
+export const LiveRevision = createContext(0)
 export function useLoad<T>(load: () => Promise<T>, key = '') {
+  const live = useContext(LiveRevision)
   const [state, set] = useState<{ key: string; value?: T; error?: string }>({ key })
   const [revision, update] = useState(0)
   useEffect(() => {
     let active = true
-    set({ key })
+    set((previous) => (previous.key === key && previous.value ? previous : { key }))
     // React development mode mounts effects twice. Avoid duplicate audit entries.
     Promise.resolve()
       .then(() => (active ? load() : undefined))
@@ -218,12 +236,18 @@ export function useLoad<T>(load: () => Promise<T>, key = '') {
     return () => {
       active = false
     }
-  }, [key, revision])
+  }, [key, revision, live])
   const value = state.key === key ? state.value : undefined
-  const refresh = () => update((r) => r + 1)
+  const refresh = () => {
+    set({ key })
+    update((r) => r + 1)
+  }
   const status = state.error ? (
     <p role="alert">
-      {state.error} <button onClick={refresh}>Повторить</button>
+      {state.error}{' '}
+      <button type="button" onClick={refresh}>
+        Повторить
+      </button>
     </p>
   ) : !value ? (
     <p role="status">Загрузка…</p>
@@ -298,14 +322,20 @@ export function Form({
   return (
     <form
       className="crm-form"
+      onChangeCapture={(e) => {
+        e.currentTarget.dataset.dirty = 'true'
+      }}
+      aria-busy={busy}
       onSubmit={async (e) => {
         e.preventDefault()
         if (busy) return
-        const data = new FormData(e.currentTarget)
+        const form = e.currentTarget
+        const data = new FormData(form)
         wait(true)
         fail('')
         try {
           await submit(data)
+          delete form.dataset.dirty
         } catch (err) {
           fail((err as Error).message)
         } finally {

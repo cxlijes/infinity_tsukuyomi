@@ -69,6 +69,8 @@ export type Plan = {
   quoteNumber: number | null
   expiresAt: string | null
   stopRequestedAt: string | null
+  atRisk: boolean
+  reviewReason: string | null
   stageIndex: number
   stages: { kind: string }[]
 }
@@ -92,10 +94,45 @@ type Task = {
   hoursBefore: number
   dueAt: string
 }
+export type Delivery = {
+  id: string
+  requestId: number
+  version: number
+  status: 'pending' | 'attempting' | 'unknown' | 'retry'
+  topic: string
+  attemptId: string | null
+  attempts: number
+  dueAt: string
+  expiresAt: string | null
+  due: boolean
+  contactCurrent: boolean
+  needsReconciliation: boolean
+  canRetry: boolean
+}
 type Queue = Page<Row> & { counts: Record<string, number> }
 type Ratio = { count: number; total: number; share: number | null }
 type Page<T> = { items: T[]; hasMore: boolean }
 interface Responses {
+  'GET /changes': {
+    employeeId: string
+    cursor: string
+    reset: boolean
+    calendarChanged: boolean
+    catalogChanged: boolean
+    changed: number[]
+    removed: number[]
+    asOf: string
+  }
+  'GET /deliveries': Delivery[]
+  'GET /requests/summary': {
+    groupCode: string
+    active: number
+    unassigned: number
+    overdue: number
+    dueSoon: number
+    beforeNextShift: number
+  }[]
+  'POST /requests/{id}/quotes/review': Responses['GET /requests/{id}/quotes']
   'GET /tasks/contacts': Page<{
     id: number
     requestId: number
@@ -162,6 +199,13 @@ interface Responses {
   }
   'GET /calendar/week': Responses['GET /calendar'][]
   'GET /calendar/tasks': {
+    reviews: {
+      requestId: number
+      planId: string
+      startsAt: string
+      status: string
+      reviewReason: string | null
+    }[]
     calls: Task[]
     arrange: Task[]
     checks: (Pick<Task, 'requestId' | 'version' | 'startsAt' | 'planId'> & {
@@ -226,6 +270,7 @@ interface Responses {
 type Route = keyof StaffRoutes
 type Result<R extends Route> = R extends keyof Responses ? Responses[R] : unknown
 type Options = {
+  signal?: AbortSignal
   params?: Record<string, string | number>
   query?: Record<string, string>
   headers?: Record<string, string>
@@ -295,7 +340,7 @@ export async function api<R extends Route>(
       return encodeURIComponent(value)
     })
   if (options.query) path += '?' + new URLSearchParams(options.query)
-  if (method === 'GET') return request(path, { method })
+  if (method === 'GET') return request(path, { method, signal: options.signal })
   // Obtain a token for the current identity. Never reuse an anonymous token after login.
   const { token } = await api('GET /auth/csrf', undefined)
   const binary = body instanceof File

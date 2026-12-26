@@ -9,6 +9,7 @@ import { Calendar, Tasks, Booking, Visit } from './Calendar'
 import { Management } from './Management'
 import { QuoteList, HandoverList } from './Lists'
 import { Quotes } from './Quotes'
+import { LiveScreen } from './LiveScreen'
 import './crm.css'
 const Demo = lazy(() => import('./Demo'))
 
@@ -143,9 +144,9 @@ function Session({ path }: { path: string }) {
     <div className="crm-app">
       <title>{'CRM · ' + roles[user.role]}</title>
       <Bar user={user} selected={selected} />
-      <div className="crm-body" key={path}>
+      <LiveScreen user={user} path={path}>
         {screen()}
-      </div>
+      </LiveScreen>
     </div>
   )
 }

@@ -108,25 +108,11 @@ export function Quotes({ id, route }: { id: number; route: string }) {
     </>
   )
 }
-function Version({
-  q,
-  version,
-  id,
-  route,
-  refresh,
-}: {
-  q: Quote
-  version: number
-  id: number
-  route: string
-  refresh: () => void
-}) {
-  const options = { params: { id } },
-    number = q.number
+export function QuoteSummary({ q }: { q: Quote }) {
   return (
-    <section className="crm-version">
+    <>
       <h2>
-        Версия {number}　 /　 {label(q.status)}
+        Версия {q.number}　 /　 {label(q.status)}
       </h2>
       <p>{q.applicability}</p>
       {q.lines.map((l, i) => (
@@ -146,9 +132,30 @@ function Version({
       <p>
         {q.durationMinutes} мин. Завершить до {stamp(q.finishBy)}
       </p>
+      {q.status === 'offered' && <small>Действует до {stamp(q.validUntil)}</small>}
+    </>
+  )
+}
+function Version({
+  q,
+  version,
+  id,
+  route,
+  refresh,
+}: {
+  q: Quote
+  version: number
+  id: number
+  route: string
+  refresh: () => void
+}) {
+  const options = { params: { id } },
+    number = q.number
+  return (
+    <section className="crm-version">
+      <QuoteSummary q={q} />
       {q.status === 'offered' && (
         <>
-          <small>Действует до {stamp(q.validUntil)}</small>
           <Form
             action="Зафиксировать ответ"
             submit={async (d) => {

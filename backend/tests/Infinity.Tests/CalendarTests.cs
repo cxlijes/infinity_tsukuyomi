@@ -217,6 +217,10 @@ public class CalendarTests : CalendarApiTest
         Assert.Equal(1, block.GetProperty("released").GetInt32());
         Assert.Equal(1, block.GetProperty("atRiskVisits").GetArrayLength());
         Assert.True((await db.Plans.SingleAsync(p => p.Status == "confirmed")).AtRisk);
+        var tasks = await Success(manager.GetAsync(Calendar + "/tasks"));
+        Assert.Empty(tasks.GetProperty("checks").EnumerateArray());
+        var problem = Assert.Single(tasks.GetProperty("reviews").EnumerateArray());
+        Assert.Equal("failure", problem.GetProperty("reviewReason").GetString());
         Assert.Equal(1, await db.VisitReminders.CountAsync(r => !r.Cancelled));
         var slots = await manager.GetFromJsonAsync<JsonElement>($"{Path(second)}/slots?date={Day(start)}");
         Assert.Empty(slots.GetProperty("slots").EnumerateArray());

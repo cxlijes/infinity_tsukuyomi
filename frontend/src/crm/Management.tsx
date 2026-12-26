@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Audit } from './Lists'
+import { DirectorQueue, Reason, ReviewQuotes } from './DirectorQueue'
 import { api, catalog, type Profile, type Detail } from './api'
 import { Check, Form, Title, Field, useLoad, str, date, stamp, label, instant, roles, Cover } from './shared'
 export function Management({ part, user }: { part: string; user: Profile }) {
   if (part === 'team') return <Team user={user} />
   if (part === 'services') return <Services />
   if (part === 'reports') return <Reports />
-  return <Review privacy={part === 'privacy'} />
+  return <Review privacy={part === 'privacy'} queue={part === 'queue'} />
 }
 function Reports() {
   const [from, start] = useState(date(-6)),
@@ -517,7 +518,9 @@ function Hours({ refresh }: { refresh: () => void }) {
     </details>
   )
 }
-function Review({ privacy }: { privacy: boolean }) {
+function Review({ privacy, queue }: { privacy: boolean; queue: boolean }) {
+  const [reason, basis] = useState('')
+  const [quotes, view] = useState(false)
   const [selected, select] = useState<number>()
   const [record, show] = useState<Detail>()
   const [message, set] = useState('')
@@ -526,159 +529,180 @@ function Review({ privacy }: { privacy: boolean }) {
     version = record?.version
   return (
     <>
-      <Title>{privacy ? 'Данные клиента' : 'Журнал действий'}</Title>
-      {!privacy && !selected && !record && <Audit select={select} />}
-      <div className="crm-columns">
-        <div>
-          <Form
-            key={selected}
-            action="Открыть заявку"
-            submit={async (d) => {
-              show(undefined)
-              set('')
-              const reason = str(d, 'reason')
-              show(
-                await api('POST /requests/{id}/review', { reason }, { params: { id: Number(d.get('id')) } }),
-              )
-            }}
-          >
-            {!privacy && !!(selected || record) && (
-              <button
-                type="button"
-                onClick={() => {
-                  show(undefined)
-                  select(undefined)
-                }}
-              >
-                ← Вернуться в журнал
-              </button>
-            )}
-            <Field title="Номер заявки" defaultValue={selected} name="id" type="number" min={1} required />
-            <label>
-              Причина доступа
-              <select name="reason" required>
-                <option value="">Выберите основание</option>
-                <option value="quality_review">Контроль качества</option>
-                <option value="complaint">Жалоба</option>
-                <option value="reassignment">Смена ответственного</option>
-              </select>
-            </label>
-          </Form>
-          {message && <p role="status">{message}</p>}
-          {record && id && version && (
+      <Title>{privacy ? 'Данные клиента' : queue ? 'Очередь студии' : 'Журнал действий'}</Title>
+      {!privacy &&
+        !selected &&
+        !record &&
+        (queue ? (
+          <DirectorQueue employees={employees.value ?? []} open={select} />
+        ) : (
+          <Audit select={select} />
+        ))}
+      {(!queue || !!selected || !!record) && (
+        <div className="crm-columns">
+          <div>
             <Form
-              action="Подтвердить"
+              key={selected}
+              action="Открыть заявку"
               submit={async (d) => {
-                const action = str(d, 'action'),
-                  options = { params: { id } }
-                if (action === 'transfer')
-                  await api(
-                    'POST /requests/{id}/transfer',
-                    { version, managerId: str(d, 'manager'), reason: 'replacement' },
-                    options,
-                  )
-                else if (action === 'restore')
-                  await api(
-                    'POST /requests/{id}/restore',
-                    {
-                      version,
-                      identityConfirmed: d.has('identity'),
-                      consentConfirmed: d.has('consent'),
-                      reason: 'wrong_duplicate',
-                    },
-                    options,
-                  )
-                else if (action === 'no_contact' || action === 'duplicate')
-                  await api(
-                    'POST /requests/{id}/close',
-                    {
-                      version,
-                      outcome: action,
-                      confirmed: d.has('confirm'),
-                      duplicateOfId: Number(d.get('duplicate')) || null,
-                    },
-                    options,
-                  )
-                else
-                  await api(
-                    'POST /requests/{id}/privacy',
-                    { version, reason: action, confirmed: d.has('confirm') },
-                    options,
-                  )
                 show(undefined)
-                set('Изменения сохранены')
+                set('')
+                const reason = str(d, 'reason')
+                basis(reason)
+                view(false)
+                show(
+                  await api(
+                    'POST /requests/{id}/review',
+                    { reason },
+                    { params: { id: Number(d.get('id')) } },
+                  ),
+                )
               }}
             >
-              <label>
-                Действие
-                <select name="action" required>
-                  <option value="">Выберите действие</option>
-                  {privacy ? (
-                    <>
-                      <option value="withdrawn">Зарегистрировать отзыв согласия</option>
-                      <option value="mark_test">Пометить тестовой</option>
-                      <option value="unmark_test">Убрать отметку</option>
-                    </>
-                  ) : (
-                    <>
-                      <option value="transfer">Передать заявку</option>
-                      <option value="no_contact">Закрыть без связи</option>
-                      <option value="duplicate">Закрыть дубль</option>
-                      <option value="restore">Восстановить ошибочный дубль</option>
-                    </>
-                  )}
-                </select>
-              </label>
-              {!privacy && (
-                <>
-                  {employees.status}
-                  <label>
-                    При передаче
-                    <select name="manager">
-                      <option value="">Новый ответственный</option>
-                      {employees.value
-                        ?.filter((p) => p.enabled && p.role === 'Manager' && p.groupCode === record.groupCode)
-                        .map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.userName}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                  <Field title="Основная заявка для дубля" name="duplicate" type="number" />
-                  <Check name="identity" optional>
-                    Личность проверена
-                  </Check>
-                  <Check name="consent" optional>
-                    Согласие подтверждено
-                  </Check>
-                </>
+              {!privacy && !!(selected || record) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    show(undefined)
+                    select(undefined)
+                  }}
+                >
+                  {queue ? '← Вернуться к очереди' : '← Вернуться в журнал'}
+                </button>
               )}
-              <Check name="confirm">Подтверждаю выбранное действие</Check>
+              <Field title="Номер заявки" defaultValue={selected} name="id" type="number" min={1} required />
+              <Reason />
             </Form>
-          )}
+            {message && <p role="status">{message}</p>}
+            {record && id && version && (
+              <Form
+                action="Подтвердить"
+                submit={async (d) => {
+                  const action = str(d, 'action'),
+                    options = { params: { id } }
+                  if (action === 'transfer')
+                    await api(
+                      'POST /requests/{id}/transfer',
+                      { version, managerId: str(d, 'manager'), reason: 'replacement' },
+                      options,
+                    )
+                  else if (action === 'restore')
+                    await api(
+                      'POST /requests/{id}/restore',
+                      {
+                        version,
+                        identityConfirmed: d.has('identity'),
+                        consentConfirmed: d.has('consent'),
+                        reason: 'wrong_duplicate',
+                      },
+                      options,
+                    )
+                  else if (action === 'no_contact' || action === 'duplicate')
+                    await api(
+                      'POST /requests/{id}/close',
+                      {
+                        version,
+                        outcome: action,
+                        confirmed: d.has('confirm'),
+                        duplicateOfId: Number(d.get('duplicate')) || null,
+                      },
+                      options,
+                    )
+                  else
+                    await api(
+                      'POST /requests/{id}/privacy',
+                      { version, reason: action, confirmed: d.has('confirm') },
+                      options,
+                    )
+                  show(undefined)
+                  set('Изменения сохранены')
+                }}
+              >
+                <label>
+                  Действие
+                  <select name="action" required>
+                    <option value="">Выберите действие</option>
+                    {privacy ? (
+                      <>
+                        <option value="withdrawn">Зарегистрировать отзыв согласия</option>
+                        <option value="mark_test">Пометить тестовой</option>
+                        <option value="unmark_test">Убрать отметку</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="transfer">Передать заявку</option>
+                        <option value="no_contact">Закрыть без связи</option>
+                        <option value="duplicate">Закрыть дубль</option>
+                        <option value="restore">Восстановить ошибочный дубль</option>
+                      </>
+                    )}
+                  </select>
+                </label>
+                {!privacy && (
+                  <>
+                    {employees.status}
+                    <label>
+                      При передаче
+                      <select name="manager">
+                        <option value="">Новый ответственный</option>
+                        {employees.value
+                          ?.filter(
+                            (p) => p.enabled && p.role === 'Manager' && p.groupCode === record.groupCode,
+                          )
+                          .map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.userName}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <Field title="Основная заявка для дубля" name="duplicate" type="number" />
+                    <Check name="identity" optional>
+                      Личность проверена
+                    </Check>
+                    <Check name="consent" optional>
+                      Согласие подтверждено
+                    </Check>
+                  </>
+                )}
+                <Check name="confirm">Подтверждаю выбранное действие</Check>
+              </Form>
+            )}
+          </div>
+          <div>
+            {record && (
+              <>
+                <h2 data-review-open>
+                  Заявка № {id}　 /　 {label(record.status)}
+                </h2>
+                {record.vehicleText}
+                <p>{record.comment}</p>
+                {!privacy && (
+                  <>
+                    <button
+                      className="crm-btn secondary"
+                      aria-expanded={quotes}
+                      onClick={() => view(!quotes)}
+                    >
+                      {quotes ? 'Скрыть сметы' : 'Просмотреть сметы'}
+                    </button>
+                    {quotes && <ReviewQuotes id={record.requestId} reason={reason} />}
+                  </>
+                )}
+                {record.history.map((e) => (
+                  <div className="crm-list" key={e.id}>
+                    {stamp(e.occurredAt)}
+                    <span>
+                      {label(e.kind)}
+                      <small>{e.note}</small>
+                    </span>
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
         </div>
-        <div>
-          {record && (
-            <>
-              <h2>
-                Заявка № {id}　 /　 {label(record.status)}
-              </h2>
-              {record.vehicleText}
-              <p>{record.comment}</p>
-              {record.history.map((e) => (
-                <div className="crm-list" key={e.id}>
-                  {stamp(e.occurredAt)}
-                  <span>
-                    {label(e.kind)}
-                    <small>{e.note}</small>
-                  </span>
-                </div>
-              ))}
-            </>
-          )}
-        </div>
-      </div>
+      )}
     </>
   )
 }

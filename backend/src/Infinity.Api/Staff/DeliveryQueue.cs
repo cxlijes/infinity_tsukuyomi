@@ -47,15 +47,23 @@ internal static class DeliveryQueue
             r.AssignedManagerId == manager && r.ConsentWithdrawnAt == null));
     }
 
-    private static async Task<IResult> List(StudioDb db, ClaimsPrincipal actor, TimeProvider clock, CancellationToken ct)
+    private static async Task<IResult> List(StudioDb db, ClaimsPrincipal actor, TimeProvider clock,
+        IConfiguration config, AccessLog log, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
+        var employee = actor.EmployeeId();
+        var max = config.GetValue<int?>("Calls:MaxAttempts") ?? 0;
         var rows = await Own(db, actor).Where(d => d.Status == "unknown" || d.Status == "attempting" ||
             (d.Status == "pending" || d.Status == "retry") && (d.ExpiresAt == null || d.ExpiresAt > now))
-            .OrderBy(d => d.DueAt).Select(d => new { d.Id, d.Version, d.RequestId, d.PlanId, d.Topic,
+            .OrderBy(d => d.DueAt).ThenBy(d => d.Id).Select(d => new { d.Id, d.Version, d.RequestId, d.PlanId, d.Topic,
                 d.Status, d.AttemptId, d.Attempts, d.DueAt, d.ExpiresAt,
+                needsReconciliation = d.Status == "unknown" || d.Status == "attempting" && d.OperatorId != employee,
+                canRetry = d.Attempts < max && (d.ExpiresAt == null || d.ExpiresAt > now),
+                due = d.DueAt <= now,
                 contactCurrent = db.CustomerContacts.Any(c => c.Id == d.ContactId && c.EndedAt == null &&
                     c.UnreachableAt == null) }).ToArrayAsync(ct);
+        log.Add(actor, "deliveries_read", true);
+        await db.SaveChangesAsync(ct);
         return Results.Ok(rows);
     }
 

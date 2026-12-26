@@ -197,7 +197,7 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
                   where r.GroupCode == groupCode && r.AssignedManagerId == employee &&
                       (plan.Status == "confirmed" || plan.Status == "arrived" && plan.AtRisk)
                   select new { planId = plan.Id, plan.RequestId, r.Version, plan.VisitId, plan.VisitVersion,
-                      plan.StartsAt, plan.NextCheckAt, plan.AtRisk, plan.ReviewReason };
+                      plan.StartsAt, plan.NextCheckAt, plan.Status, plan.AtRisk, plan.ReviewReason };
         var calls = await (from reminder in DueCalls(now)
                            join plan in own on reminder.PlanId equals plan.planId
                            orderby reminder.RescheduledAt ?? reminder.DueAt
@@ -211,12 +211,15 @@ internal sealed class CalendarQueries(StudioDb db, TimeProvider clock, StudioTim
                                 (reminder.HoursBefore == 3 || plan.StartsAt > now.AddHours(3))
                             select new { reminder.PlanId, plan.RequestId, plan.Version, plan.StartsAt,
                                 reminder.HoursBefore, dueAt = reminder.RescheduledAt ?? reminder.DueAt }).ToArrayAsync(ct);
-        var checks = await own.Where(p => p.NextCheckAt <= now || p.AtRisk)
-            .OrderBy(p => p.StartsAt).ToListAsync(ct);
+        var attention = await own.Where(p => p.NextCheckAt <= now || p.AtRisk)
+            .OrderBy(p => p.StartsAt).ThenBy(p => p.planId).ToListAsync(ct);
+        // A vehicle can already be in the studio when admission or quality control fails.
+        var checks = attention.Where(p => p.Status == "confirmed" && p.NextCheckAt <= now);
+        var reviews = attention.Where(p => p.AtRisk);
         log.Add(actor, "calendar_tasks", true);
         await db.SaveChangesAsync(ct);
         return Results.Ok(new { zone = studio.Zone, calls = calls.Where(c => CallAllowed(c.dueAt) && CallAllowed(now)),
-            arrange = future.Where(c => !CallAllowed(c.dueAt) || c.dueAt <= now && !CallAllowed(now)), checks });
+            arrange = future.Where(c => !CallAllowed(c.dueAt) || c.dueAt <= now && !CallAllowed(now)), checks, reviews });
     }
 
     internal async Task<IResult> Calendar(DateOnly date, bool week, ClaimsPrincipal actor, CancellationToken ct)

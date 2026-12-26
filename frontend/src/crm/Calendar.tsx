@@ -5,6 +5,7 @@ import { Check, Form, Title, Field, useLoad, str, date, time, stamp, label, inst
 import { dayName, shiftDay } from './Week'
 import { VehicleCover } from './shared'
 import { Schedule } from './Management'
+import { Deliveries } from './Deliveries'
 
 export function Calendar({ user, part }: { user: Profile; part: string }) {
   const [day, change] = useState(date())
@@ -219,6 +220,11 @@ export function Booking({ id, route }: { id: number; route: string }) {
           </div>
           <div>
             <h2>План визита</h2>
+            {visit.atRisk && (
+              <p className="urgent">
+                {visit.reviewReason ? label(visit.reviewReason) : 'Необходимо проверить возможность приёмки'}
+              </p>
+            )}
             <small>Условия</small>
             {label(visit.purpose)}　 /　 {label(visit.status)}
             {visit.status === 'confirmed' && (
@@ -514,6 +520,24 @@ export function Tasks() {
             })}
           </div>
           <div>
+            <Deliveries />
+            {!!value.reviews.length && (
+              <>
+                <h2>Требуют внимания</h2>
+                {value.reviews.map((t) => (
+                  <Link key={t.planId} className="crm-list" to={'/crm/requests/' + t.requestId + '/booking'}>
+                    <strong>№ {t.requestId}</strong>
+                    <span>
+                      {t.reviewReason ? label(t.reviewReason) : 'Проверить визит'}
+                      <small>
+                        {label(t.status)} · {stamp(t.startsAt)}
+                      </small>
+                    </span>
+                    <span>К визиту →</span>
+                  </Link>
+                ))}
+              </>
+            )}
             <h2>Проверка явки</h2>
             {!value.checks.length && 'Задач нет'}
             {value.checks.map((t) => (

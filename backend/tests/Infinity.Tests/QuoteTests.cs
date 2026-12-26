@@ -206,7 +206,10 @@ public class QuoteTests : CalendarApiTest
         Assert.Equal(HttpStatusCode.Conflict, (await Start(5, safe: false)).StatusCode);
         Assert.Empty(await db.Inspections.ToListAsync());
         var tasks = await manager.GetFromJsonAsync<JsonElement>(Calendar + "/tasks");
-        Assert.Single(tasks.GetProperty("checks").EnumerateArray());
+        Assert.Empty(tasks.GetProperty("checks").EnumerateArray());
+        var reviewTask = Assert.Single(tasks.GetProperty("reviews").EnumerateArray());
+        Assert.Equal("admission", reviewTask.GetProperty("reviewReason").GetString());
+        Assert.Equal("arrived", reviewTask.GetProperty("status").GetString());
         var review = Root + "/quotes/review";
         Assert.Equal(HttpStatusCode.UnprocessableEntity,
             (await director.PostAsJsonAsync(review, new { reason = "none" })).StatusCode);
