@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Infinity Tsukuyomi · Telegram</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101011;color:white;font:16px/1.35 "Segoe UI",sans-serif}main{display:flex;justify-content:center;align-items:center;gap:40px;padding:32px 12px;min-height:100dvh}section{width:min(390px,100%);min-width:0}label{display:block;color:#b9b9bc;font-size:14px;margin-bottom:12px}label b{color:#ff636e;margin-right:10px}
+article{height:740px;display:flex;flex-direction:column;border-radius:26px;overflow:hidden;background:radial-gradient(ellipse at 100% 0,#294153,transparent 70%),#101c28;border:1px solid #ffffff20}
+header,footer{background:#1e2d3d;display:flex;align-items:center;padding:11px 15px;gap:12px}header img{width:42px;border-radius:50%}header small{display:block;color:#a6b8ca}header span{font-size:24px;color:#90b0ca}header span:last-child{margin-left:auto}
+.chat{overflow:auto;padding:16px 12px;scrollbar-width:thin;flex:1;display:flex;flex-direction:column}.chat>*{flex:none}.card{background:#213447;border-radius:16px;padding:4px;overflow:hidden}.card img{width:100%;display:block;border-radius:13px;aspect-ratio:16/9;object-fit:cover}.copy{padding:10px;white-space:pre-line}.intro{margin:auto 10px}.intro strong{display:block;text-align:center;margin:10px 0 0}.intro .copy{padding:12px}
+button{color:white;background:#345069;border:none;border-radius:8px;cursor:pointer;font:600 15px "Segoe UI",sans-serif;padding:12px 4px;flex:1}button:hover{filter:brightness(1.2)}footer{color:#9baec1}footer button{background:#338cc9}footer a{color:#70befb;text-decoration:none;cursor:pointer}footer input{min-width:0;background:none;color:white;border:0;font:inherit;width:100%}.row{display:flex;gap:4px;margin-top:4px}.out{align-self:flex-end;background:#295983;padding:8px 12px;border-radius:15px 15px 3px 15px;margin:auto 0 12px}time{color:#adc9de;font-size:12px;margin-left:12px;float:right;margin-top:5px}#reply{width:94%}#reply .card{border-bottom-left-radius:4px}.note{font-size:13px;color:#a6b8ca;text-align:center;margin:12px auto 0}
+@media(max-width:740px){main{padding:0;display:block}section{width:100%}article{height:100dvh;border:none;border-radius:0}label,section:first-child,body.start section:last-child{display:none}body.start section:first-child{display:block}}
+</style>
+<body class="start"><main>
+<section><label><b>01</b>До запуска</label><article><header></header>
+<div class="chat"><div class="card intro"><img src="cover.jpg" alt="Mercedes-Benz на фоне красной луны"><strong>Что умеет этот бот?</strong><div class="copy"></div></div></div>
+<footer><button onclick="document.body.className='';show('home')">Запустить</button></footer></article></section>
+<section><label><b>02</b>Диалог после /start</label><article><header></header>
+<div class="chat" id="chat"><div class="out">/start <time>12:00 ✓✓</time></div><div id="reply" aria-live="polite"></div></div>
+<footer><a tabindex="0" onclick="show('home')" onkeydown="if(event.key==='Enter')show('home')">Меню</a><input placeholder="Сообщение" disabled><span>◯</span></footer></article></section>
+</main><script src="content.js"></script><script>
+document.querySelectorAll('header').forEach(h=>{
+ h.innerHTML='<span>‹</span><img src="avatar.png" alt=""><div><b>'+profile.name+'</b><small>бот</small></div><span>⋮</span>'
+ h.title=profile.about
+ h.firstChild.onclick=()=>document.body.className='start'
+})
+document.querySelector('.intro .copy').textContent=profile.description
+const panel=document.querySelector('#reply')
+function show(key){
+ const {photo,text,reply_markup}=message(key)
+ panel.innerHTML='<div class="card">'+(photo?'<img alt="" src="'+photo+'">':'')+'<div class="copy">'+text+'<time>12:00</time></div></div>'
+ for(const row of reply_markup.inline_keyboard){
+   const line=document.createElement('div');line.className='row'
+   for(const item of row){
+     const button=document.createElement('button')
+     button.textContent=item.text
+     button.onclick=()=>show(item.callback_data)
+     line.append(button)
+   }
+   panel.append(line)
+ }
+ if(key.startsWith('ask')||key.startsWith('slot'))panel.insertAdjacentHTML('beforeend','<div class="note">Макет · отправка данных отключена</div>')
+ document.querySelector('#chat').scrollTop=0
+}
+show('home')
+</script></body></html>
+
